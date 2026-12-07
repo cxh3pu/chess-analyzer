@@ -3,13 +3,37 @@
 
 export class Engine {
   constructor(url) {
-    this.worker = new Worker(url);
-    this.worker.onmessage = (e) => this.#onLine(String(e.data));
-    this.worker.onerror = (e) => console.error("Engine failed to load", e);
     this.job = null;
     this.pending = null;
+    this.onfail = null; // called if an engine can't load (e.g. out of memory)
+    this.#start(url);
+  }
+
+  #start(url) {
+    this.url = url;
+    this.loaded = false;
+    this.worker = new Worker(url);
+    const worker = this.worker;
+    this.worker.onmessage = (e) => worker === this.worker && this.#onLine(String(e.data));
+    this.worker.onerror = (e) => {
+      console.error("Engine failed to load", e);
+      if (worker === this.worker) this.onfail?.(url);
+    };
     this.ready = new Promise((resolve) => (this.#resolveReady = resolve));
     this.#send("uci");
+  }
+
+  /** Swaps to another engine (a UCI worker script). Any search in progress is cancelled. */
+  switchTo(url) {
+    if (url === this.url) return this.ready;
+    this.stop();
+    if (this.job) {
+      this.job.resolve({ cancelled: true, lines: [], best: null });
+      this.job = null;
+    }
+    this.worker.terminate();
+    this.#start(url);
+    return this.ready;
   }
 
   #resolveReady;
@@ -66,7 +90,10 @@ export class Engine {
 
   #onLine(line) {
     if (line === "uciok") return this.#send("isready");
-    if (line === "readyok") return this.#resolveReady();
+    if (line === "readyok") {
+      this.loaded = true;
+      return this.#resolveReady();
+    }
 
     const job = this.job;
     if (!job) return;

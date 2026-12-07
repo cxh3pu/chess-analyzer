@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1f1d1a">
   <title>Chess Analyzer</title>
-  <link rel="stylesheet" href="styles.css?v=1f8d69aa">
+  <link rel="stylesheet" href="styles.css?v=58d813e9">
   <!-- stamp:start (written by stamp.py — don't edit by hand) -->
-  <script type="importmap">{"imports": {"./config.js": "./config.js?v=b95929e3", "./vendor/chess.js": "./vendor/chess.js?v=802443be", "./js/analysis.js": "./js/analysis.js?v=4e7212e4", "./js/app.js": "./js/app.js?v=d34eb600", "./js/bank.js": "./js/bank.js?v=8c97c3d0", "./js/board.js": "./js/board.js?v=2f5abc2b", "./js/bots.js": "./js/bots.js?v=0fdda3e4", "./js/coach.js": "./js/coach.js?v=4f26d99e", "./js/coords.js": "./js/coords.js?v=7ac4ef6d", "./js/editor.js": "./js/editor.js?v=8660f735", "./js/endgames.js": "./js/endgames.js?v=0d1ed9b7", "./js/engine.js": "./js/engine.js?v=331e165c", "./js/home.js": "./js/home.js?v=5d4474c6", "./js/judge.js": "./js/judge.js?v=0ff7ef8a", "./js/library.js": "./js/library.js?v=9f9b107a", "./js/net.js": "./js/net.js?v=537b019e", "./js/online.js": "./js/online.js?v=fd2a051c", "./js/openings.js": "./js/openings.js?v=d240a8e2", "./js/piece-classic.js": "./js/piece-classic.js?v=726fb62a", "./js/pieces.js": "./js/pieces.js?v=1ed80629", "./js/puzzles.js": "./js/puzzles.js?v=c9f063ba", "./js/report.js": "./js/report.js?v=9f521131", "./js/review.js": "./js/review.js?v=344fcbee", "./js/sound.js": "./js/sound.js?v=c890aa06", "./js/stats.js": "./js/stats.js?v=66bdcd91", "./js/store.js": "./js/store.js?v=c73f29a5", "./js/tree.js": "./js/tree.js?v=9038de35", "./js/util.js": "./js/util.js?v=eea3e74a", "./js/voice.js": "./js/voice.js?v=5b4fc52d"}}</script>
+  <script type="importmap">{"imports": {"./config.js": "./config.js?v=7a58498d", "./vendor/chess.js": "./vendor/chess.js?v=802443be", "./js/analysis.js": "./js/analysis.js?v=d7202654", "./js/app.js": "./js/app.js?v=958863b8", "./js/bank.js": "./js/bank.js?v=8c97c3d0", "./js/board.js": "./js/board.js?v=2f5abc2b", "./js/bots.js": "./js/bots.js?v=0fdda3e4", "./js/coach.js": "./js/coach.js?v=4f26d99e", "./js/coords.js": "./js/coords.js?v=7ac4ef6d", "./js/editor.js": "./js/editor.js?v=8660f735", "./js/endgames.js": "./js/endgames.js?v=0d1ed9b7", "./js/engine.js": "./js/engine.js?v=e76bd28f", "./js/home.js": "./js/home.js?v=ebc11b8e", "./js/judge.js": "./js/judge.js?v=0ff7ef8a", "./js/library.js": "./js/library.js?v=9f9b107a", "./js/net.js": "./js/net.js?v=e8a35ab5", "./js/online.js": "./js/online.js?v=712ec62a", "./js/openings.js": "./js/openings.js?v=d240a8e2", "./js/piece-classic.js": "./js/piece-classic.js?v=726fb62a", "./js/pieces.js": "./js/pieces.js?v=1ed80629", "./js/puzzles.js": "./js/puzzles.js?v=c9f063ba", "./js/report.js": "./js/report.js?v=9f521131", "./js/review.js": "./js/review.js?v=344fcbee", "./js/rival.js": "./js/rival.js?v=2d06def9", "./js/sound.js": "./js/sound.js?v=c890aa06", "./js/stats.js": "./js/stats.js?v=66bdcd91", "./js/store.js": "./js/store.js?v=c73f29a5", "./js/tree.js": "./js/tree.js?v=9038de35", "./js/util.js": "./js/util.js?v=eea3e74a", "./js/voice.js": "./js/voice.js?v=5b4fc52d"}}</script>
   <!-- stamp:end -->
 </head>
 <body data-mode="home">
@@ -118,11 +118,37 @@
       </div>
     </aside>
 
+    <!-- ============================================================ RIVAL: adapts to you -->
+    <aside class="panel" data-panel="rival" hidden>
+      <article class="card">
+        <h3>😈 Your Rival</h3>
+        <p class="muted small">It measures how strong you really are, then always plays a bit stronger — and goes after your weak spots. Win and it pushes harder; lose and it eases off. As you get better, it gets better with you.</p>
+        <div class="kpis"><div><b id="rv-rating">–</b><span>your strength <span id="rv-conf"></span></span></div><div><b id="rv-level">–</b><span>Rival plays at</span></div><div><b id="rv-record">0–0–0</b><span>won–drawn–lost</span></div></div>
+        <svg id="rv-chart" class="rv-chart" viewBox="0 0 300 60" preserveAspectRatio="none" aria-label="Your strength over time"></svg>
+        <p class="small" id="rv-focus"></p>
+      </article>
+      <article class="card" id="rv-start-card">
+        <div id="rv-result" class="rv-result" hidden></div>
+        <div class="two-col">
+          <label class="stack">You play <select id="rv-color"><option value="random">Random</option><option value="w">White</option><option value="b">Black</option></select></label>
+          <label class="stack">Clock <select id="rv-tc"><option value="none">No clock</option><option value="5+3">5 + 3</option><option value="10+5" selected>10 + 5</option><option value="15+10">15 + 10</option><option value="30+0">30 min</option></select></label>
+        </div>
+        <div class="row"><button class="btn" id="rv-play">Play your Rival</button><button class="btn" id="rv-test">Take the strength test</button></div>
+        <p class="muted small" id="rv-hint"></p>
+      </article>
+      <article class="card" id="rv-test-card" hidden>
+        <div class="card-head"><strong>Strength test</strong><span class="muted small" id="rv-test-progress"></span></div>
+        <p class="muted small">12 positions. Each gets harder when you're right and easier when you're wrong, so it homes in on your level. 60 seconds each.</p>
+        <div id="rv-test-status" class="status"></div>
+        <div class="row"><button class="btn small" id="rv-test-skip">I don't know</button><button class="btn small" id="rv-test-stop">Stop the test</button></div>
+      </article>
+    </aside>
+
     <!-- ============================================================ BOTS -->
     <section class="page" data-panel="bots" hidden>
       <div class="page-head">
         <h2>Play a bot</h2>
-        <p class="muted">From total beginner to full-strength Stockfish. Beat one, move up. Your bot rating goes up and down with every result.</p>
+        <p class="muted">From total beginner to full-strength Stockfish. Beat one, move up. Your bot rating goes up and down with every result. Or let <a href="#rival" data-go="rival">your Rival</a> find your level and push you.</p>
         <div class="kpis bot-kpis"><div><b id="bot-my-rating">–</b><span>your bot rating</span></div><div><b id="bot-my-games">0</b><span>games</span></div><div><b id="bot-next">–</b><span>suggested next</span></div></div>
       </div>
       <div class="row">
@@ -149,6 +175,7 @@
           <p class="muted" id="home-play-sub">Pick a level and see a full review when you finish.</p>
           <div class="row">
             <button class="btn primary" id="home-quick">Quick game</button>
+            <button class="btn" data-go="rival">😈 Your Rival</button>
             <button class="btn" data-go="bots">Choose a bot</button>
             <button class="btn" data-go="online">Play a friend</button>
             <button class="btn" id="home-new">Choose settings…</button>
@@ -201,6 +228,7 @@
             <button id="btn-export">Export or save…</button>
             <button id="btn-editor">Set up a position</button>
             <button id="btn-play-here">Play the computer from here</button>
+            <button data-go="rival">Your Rival (adapts to you)</button>
             <button data-go="bots">Play a bot (400 – 3200)</button>
             <button data-go="online">Play a friend online</button>
             <button data-go="coach" data-tab="coach">Coach game (explains every move)</button>
@@ -573,9 +601,17 @@
           </article>
           <article class="card">
             <h3>Analysis</h3>
+            <label class="stack">Engine <select name="engine"><option value="lite">Stockfish 19 Lite — fast (2 MB)</option><option value="full">Stockfish 19 Full — strongest (99 MB)</option></select></label>
+            <p class="muted small" id="engine-note"></p>
             <label class="stack"><span>Depth: <b data-out="depth"></b></span><input type="range" name="depth" min="10" max="30"></label>
             <label class="stack"><span>Best lines shown: <b data-out="lines"></b></span><input type="range" name="lines" min="1" max="5"></label>
             <label class="stack"><span>Review depth: <b data-out="reviewDepth"></b> <span class="muted small">(lower = faster reviews)</span></span><input type="range" name="reviewDepth" min="8" max="22"></label>
+          </article>
+          <article class="card">
+            <h3>Online play</h3>
+            <p class="muted small">On mobile data, phones often can't connect to each other directly. A relay (TURN server) passes the game along instead. The game stays encrypted end to end; the relay only sees scrambled data.</p>
+            <label class="stack">Relay credentials address <span class="muted small">(leave empty to use the app's own, if set up)</span><input name="turnUrl" placeholder="https://…" autocomplete="off" spellcheck="false"></label>
+            <div class="row"><button type="button" class="btn small" id="btn-relay-test">Test relay</button><span class="muted small" id="relay-result"></span></div>
           </article>
           <article class="card">
             <h3>Coach &amp; move grades</h3>
@@ -689,6 +725,6 @@
       document.body.appendChild(d);
     }, true);
   </script>
-  <script type="module" src="js/app.js?v=d34eb600"></script>
+  <script type="module" src="js/app.js?v=958863b8"></script>
 </body>
 </html>

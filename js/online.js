@@ -424,7 +424,7 @@ export function createOnline(ctx) {
     } catch (e) {
       phase = "lobby";
       show();
-      status(e.message === "timeout" ? "Couldn't reach that game. Check the code, and that your friend still has the game open." : netError(e), true);
+      status(e.message === "timeout" ? "Couldn't reach that game. Check the code and that your friend still has it open. On mobile data, a relay is needed — Settings → Online play." : netError(e), true);
     }
   }
 

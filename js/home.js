@@ -3,7 +3,7 @@
 import { listGames, getProgress } from "./library.js";
 import { strengthReport } from "./report.js";
 import { bankStats, activityOn, streak, recentDays, dayKey } from "./bank.js";
-import { suggestedBot } from "./bots.js";
+import { rivalBot } from "./rival.js";
 import { $, escapeHtml } from "./util.js";
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -73,7 +73,8 @@ export function createHome(ctx, analysis) {
     const now = new Date().toDateString();
     const act = activityOn();
     const bank = bankStats();
-    const bot = suggestedBot();
+    const rival = rivalBot();
+    const rivalTested = getProgress().rival?.tested;
     const puzzles = pz.history.filter((h) => h.at && new Date(h.at).toDateString() === now).length;
     const serious = games.some((g) => g.saved && new Date(g.saved).toDateString() === now && g.you && (g.summary || g.online || g.bot));
     const trained = ["openings", "endgames", "coords", "coach", "challenge"].some((k) => act[k]);
@@ -88,8 +89,10 @@ export function createHome(ctx, analysis) {
       {
         done: serious,
         title: "Play a real game, then study it",
-        note: `A longer game against a bot or a friend, reviewed at the end. Your next bot: ${bot.avatar} ${bot.name.split(" ")[0]} (${bot.rating})`,
-        go: `data-go="bots"`, btn: "Play",
+        note: rivalTested
+          ? `A longer game against your Rival (now ${rival.rating}) or a friend — it's reviewed at the end`
+          : "Take the Rival's strength test, then play it — a longer game, reviewed at the end",
+        go: `data-go="rival"`, btn: "Rival",
       },
       { done: trained, title: "Sharpen one skill", note: "An opening line, an endgame, a coach game or the best-move challenge", go: `data-go="coach" data-tab="challenge"`, btn: "Train" },
     ];

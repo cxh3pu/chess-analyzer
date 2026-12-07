@@ -1,0 +1,7 @@
+name = "chess-turn"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+ALLOWED_ORIGINS = "https://cxh3pu.github.io,http://localhost:5180"
+# TURN_KEY_ID and TURN_KEY_API_TOKEN are set as secrets — see README.md. Never put them in this file.

@@ -22,6 +22,15 @@ go back and forward.
 study, one skill drill — with a 🔥 day streak and a four-week calendar. Below it: start a **Quick game**, **Choose a
 bot**, **Play a friend**, resume a game, and see your latest numbers and games.
 
+### Your Rival
+**Play → ⋯ → Your Rival** (or **😈 Your Rival** on Home). It first measures how strong you are: a 12-position
+tactics test that gets harder when you're right and easier when you're wrong, combined with how well you play in
+your reviewed games. Then it always plays a bit above you — and picks the moves that are hardest for *you*: forcing
+moves and kingside pressure, keeping the tension, and steering towards your weakest phase (it trades into endgames
+if those are your weak spot, takes you out of book early if it's openings). Win and it pushes harder; lose and it
+eases off, so you're always at the edge. Your strength (with a ± that shrinks as you play) and a chart of it over
+time are on the Rival page; every game is reviewed and corrects the estimate.
+
 ### Bots
 Twelve opponents from **Pip (400)** to **Stockfish (3200)**. The weak ones look only a move or two ahead and
 sometimes play a worse move on purpose, like a real beginner; from 1400 up they use Stockfish's own rating limit.
@@ -38,7 +47,12 @@ browsers first swap a few set-up messages through free public MQTT brokers (Hive
 encrypted with a key made from the game code so the brokers can't read them; a Google STUN server tells each
 browser its public internet address. No account, nothing stored on a server. Limits: those are free services with
 no guarantee, and some strict networks (some mobile carriers, office firewalls) block direct connections — then
-the game can't start; try Wi-Fi.
+the game can't start — unless a relay is set up.
+
+**Relay for mobile data (TURN):** on most mobile networks phones can't connect directly, so the game goes through
+a relay. Set one up once with a free Cloudflare account — see [`turn-worker/README.md`](turn-worker/README.md)
+(about 10 minutes) — and put its address in `TURN_URL` in `config.js`. Anyone can also paste a relay address in
+*Settings → Online play* and press **Test relay**. Games stay end-to-end encrypted through the relay.
 
 ### Play & analyse
 | You want to… | Do this |
@@ -116,6 +130,11 @@ the top of the panel; Train remembers the last one you used.
 
 Everything is stored in your browser on that device. Use **Stats → Data → Download backup** to move it.
 
+### Engines
+*Settings → Analysis → Engine*: **Stockfish 19 Lite** (default, 2 MB, fast — good for phones) or **Stockfish 19
+Full** (the full-size network, strongest, a one-time 99 MB download — use Wi-Fi). If the Full engine can't start on a
+device, the app switches back to Lite by itself. The bots and the Rival play the same way with either.
+
 ### Settings
 Everything can be switched off: sounds, sliding pieces, coordinates, engine arrows, eval bar, legal-move dots,
 engine help during play, automatic game review, Hint and Take back buttons, next puzzle automatically, rating
@@ -140,6 +159,8 @@ pop-ups. Plus computer strength, think time, clock, engine depth, and all the lo
 | `js/analysis.js` | Play & analyse: computer games, clock, review, mistake practice |
 | `js/bots.js` | The bots: how each picks a move, your bot rating, the ladder |
 | `js/online.js`, `js/net.js` | Play a friend: game, clocks, chat, rematch; the browser-to-browser connection |
+| `js/rival.js` | Your Rival: strength test, adaptive strength, how it picks uncomfortable moves |
+| `turn-worker/` | Optional Cloudflare Worker that hands out relay (TURN) credentials for online play |
 | `js/bank.js`, `js/review.js` | Mistake bank (spaced repetition), training log and streak; Train → Mistakes |
 | `js/puzzles.js`, `js/openings.js`, `js/endgames.js`, `js/coords.js` | The trainers |
 | `js/home.js`, `js/stats.js` | Home page; Stats (overview, strength report, games, data) |
@@ -167,7 +188,8 @@ There's no shortcut, but there is a method, and the app is built around it:
    shows where it went wrong; your mistakes go to Train → Mistakes automatically.
 3. **Fix your own mistakes until they're gone.** That's what the Mistakes trainer is for — the same position comes back
    until you get it right without thinking.
-4. **Climb the bot ladder.** Beat each bot more often than you lose before moving up.
+4. **Play your Rival.** It stays just above you and goes after your weak spots; when it starts losing to you, it
+   gets stronger. That's the "uncomfortable" practice that makes you grow. The bot ladder is there for variety.
 5. **Coach games and the Best-move challenge** for "why is that bad?" — play the bad move out and see what it costs.
 6. **Blindfold and voice** once you're comfortable: seeing the board in your head is how strong players calculate.
 
@@ -177,7 +199,7 @@ Everything here is free to use. If you **publish** the app, keep these notices:
 
 | Part | Licence | What to do if you publish |
 |---|---|---|
-| Stockfish 19 (`vendor/stockfish/`) | GPL-3.0 | Keep `Copying.txt`; link to https://github.com/nmrugg/stockfish.js for the source |
+| Stockfish 19 Lite and Full (`vendor/stockfish/`) | GPL-3.0 | Keep `Copying.txt`; link to https://github.com/nmrugg/stockfish.js for the source |
 | chess.js | BSD-2-Clause | Keep `vendor/chess.js.LICENSE.txt` |
 | Classic pieces (cburnett), Merida | GPLv2+ | Credit Colin M.L. Burnett / Armando Hernandez Marroquin |
 | Chessnut pieces | Apache 2.0 | Credit Alexis Luengas |

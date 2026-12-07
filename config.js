@@ -132,6 +132,7 @@ export const DEFAULTS = {
   speakMoves: true,         // in blindfold, read the opponent's moves aloud
 
   // Analysis
+  engine: "lite",           // which engine: a key of ENGINES below
   depth: 18,                // how deep the engine thinks per position (10–30). Higher = stronger, slower.
   lines: 3,                 // how many best moves to show (1–5)
   reviewDepth: 14,          // depth used for "Review game" (lower = faster review)
@@ -155,4 +156,19 @@ export const DEFAULTS = {
   premoves: true,           // queue your next move while the computer is thinking
   coachDepth: 14,           // how deep the coach checks each move (10–20)
   scenarioMs: 900,          // how fast "show what happens" plays the moves
+
+  // Online play
+  turnUrl: "",              // your own relay-credentials address (overrides TURN_URL below for this browser)
 };
+
+// The engines you can choose in Settings → Analysis. Both are Stockfish 19 (GPL-3.0, see vendor/stockfish/Copying.txt).
+export const ENGINES = {
+  lite: { name: "Stockfish 19 Lite", file: "vendor/stockfish/stockfish-19-lite-single.js", size: "2 MB",
+    about: "Fast to load, strong (well above grandmaster level). Best for phones." },
+  full: { name: "Stockfish 19 Full", file: "vendor/stockfish/stockfish-19-single.js", size: "99 MB",
+    about: "The full-size network: the strongest engine there is. A one-time 99 MB download — use Wi-Fi. Needs a recent computer or phone." },
+};
+
+// Relay (TURN) for online games on mobile data. An address that returns ICE servers as JSON —
+// see turn-worker/README.md to set up a free Cloudflare one. Empty = no relay (direct connections only).
+export const TURN_URL = "";

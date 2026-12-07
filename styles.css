@@ -485,7 +485,7 @@ legend { padding: 0 4px; font-weight: 600; }
 .ol-code { font: 700 34px/1.2 ui-monospace, monospace; letter-spacing: .18em; text-align: center; padding: 10px; margin: 6px 0 10px;
   border-radius: 10px; background: color-mix(in srgb, var(--accent) 14%, transparent); }
 #ol-link { flex: 1; min-width: 0; }
-#ol-link, #ol-join-code, #ol-name, #ol-chat-in { padding: 8px 10px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--text) 20%, transparent);
+#ol-link, #ol-join-code, #ol-name, #ol-chat-in, [name=turnUrl] { padding: 8px 10px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--text) 20%, transparent);
   background: var(--page); color: var(--text); font: inherit; }
 #ol-join-code { flex: 1; text-transform: uppercase; letter-spacing: .12em; }
 #ol-chat-in { width: 100%; box-sizing: border-box; }
@@ -520,3 +520,11 @@ legend { padding: 0 4px; font-weight: 600; }
 .day.l2 { background: color-mix(in srgb, #3fb950 70%, transparent); }
 .day.l3 { background: #3fb950; }
 .kpis-4 { grid-template-columns: repeat(4, 1fr); }
+
+/* rival */
+.rv-chart { width: 100%; height: 70px; background: color-mix(in srgb, var(--text) 4%, transparent); border-radius: 8px; }
+.rv-chart .rv-axis { font-size: 8px; fill: var(--muted); }
+.rv-chart .rv-empty { font-size: 10px; fill: var(--muted); }
+.rv-result { padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 14%, transparent); }
+#rv-conf { color: var(--muted); }
+[name=turnUrl] { width: 100%; box-sizing: border-box; }

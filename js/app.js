@@ -1,7 +1,8 @@
 // Starts the app: settings and looks, the shared board and engine, and the
 // pages (Home, Play, Puzzles, Train, Stats, Settings).
 
-import { THEMES, BOARDS, PIECE_SETS, PIECE_COLORS, DEFAULTS } from "../config.js";
+import { THEMES, BOARDS, PIECE_SETS, PIECE_COLORS, DEFAULTS, ENGINES, TURN_URL } from "../config.js";
+import { setRelaySource, testRelay } from "./net.js";
 import { Engine } from "./engine.js";
 import { Board } from "./board.js";
 import { setPieceSet, previewHtml, pieceHtml } from "./pieces.js";
@@ -21,6 +22,7 @@ import { createCoach } from "./coach.js";
 import { createBots } from "./bots.js";
 import { createOnline } from "./online.js";
 import { createReview } from "./review.js";
+import { createRival } from "./rival.js";
 
 // Every colour you can fine-tune, grouped by where it comes from
 const COLOR_GROUPS = {
@@ -86,13 +88,40 @@ const board = new Board(boardEl, {
   onSquare: (sq) => active?.onSquare?.(sq),
 });
 ctx.board = board;
-ctx.engine = new Engine("vendor/stockfish/stockfish-19-lite-single.js");
+if (!ENGINES[ctx.settings.engine]) ctx.settings.engine = DEFAULTS.engine;
+ctx.engine = new Engine(ENGINES[ctx.settings.engine].file);
+ctx.engine.onfail = () => {
+  if (ctx.settings.engine === "lite") return;
+  toast(`${ENGINES[ctx.settings.engine].name} couldn't start on this device — back to ${ENGINES.lite.name}.`, 4000);
+  ctx.settings.engine = "lite";
+  ctx.saveSettings();
+  ctx.engine.switchTo(ENGINES.lite.file);
+  const f = document.querySelector("#settings-form [name=engine]");
+  if (f) f.value = "lite";
+  renderEngineNote();
+};
+function renderEngineNote() {
+  const e = ENGINES[ctx.settings.engine];
+  const el = document.querySelector("#engine-note");
+  if (el) el.textContent = `${e.about} (${e.size})`;
+}
+async function useEngine(key) {
+  const e = ENGINES[key];
+  renderEngineNote();
+  if (ctx.engine.url === e.file) return;
+  const loading = setTimeout(() => toast(`Loading ${e.name} (${e.size})…`, 60000), 300);
+  await ctx.engine.switchTo(e.file);
+  clearTimeout(loading);
+  toast(`${e.name} ready`);
+  for (const m of Object.values(modes)) m.onSettingsChanged?.("depth");
+}
+setRelaySource(() => ctx.settings.turnUrl || TURN_URL);
 
 const modes = {};
 let activeName = null;
 const TRAIN = ["openings", "endgames", "coords", "mistakes"];
 // which top-bar button lights up for each page
-const NAV_OF = { editor: "analysis", coach: "analysis", bots: "analysis", online: "analysis", openings: "train", endgames: "train", coords: "train", mistakes: "train" };
+const NAV_OF = { editor: "analysis", coach: "analysis", bots: "analysis", online: "analysis", rival: "analysis", openings: "train", endgames: "train", coords: "train", mistakes: "train" };
 
 // Every page change is a browser-history step, so the phone's back button,
 // the browser's back button and the ← in the top bar all go back to where you were.
@@ -148,6 +177,7 @@ modes.coach = createCoach(ctx);
 modes.bots = createBots(ctx);
 modes.online = createOnline(ctx);
 modes.mistakes = createReview(ctx);
+modes.rival = createRival(ctx);
 modes.home = createHome(ctx, modes.analysis);
 ctx.currentFen = () => modes.analysis.currentFen();
 modes.stats = createStats(ctx);
@@ -347,6 +377,7 @@ function fillForm() {
     else el.value = ctx.settings[el.name];
   }
   $$("[data-out]", form).forEach((o) => (o.textContent = ctx.settings[o.dataset.out]));
+  renderEngineNote();
   renderGalleries();
   renderPickers();
 }
@@ -384,13 +415,26 @@ function setupSettings() {
   // Pages read the new values when you go back to them; this also tells any
   // that keep running in the background (e.g. a game in progress)
   form.addEventListener("change", (e) => {
+    if (e.target.name === "engine") useEngine(ctx.settings.engine);
     for (const m of Object.values(modes)) m.onSettingsChanged?.(e.target.name);
     if (e.target.type === "checkbox")
       toast(`${e.target.closest(".switch-row")?.firstElementChild?.textContent ?? "Setting"}: ${e.target.checked ? "on" : "off"}`);
   });
 
+  $("#btn-relay-test").onclick = async () => {
+    const out = $("#relay-result");
+    out.textContent = "Testing…";
+    const r = await testRelay();
+    out.textContent = r.ok
+      ? `✓ Relay works (${r.via}). Online games can connect on mobile data.`
+      : r.reason === "none"
+        ? "No relay set up — online games only work where a direct connection is possible (most Wi-Fi)."
+        : `✗ ${r.reason}`;
+  };
+
   $("#btn-reset-settings").onclick = () => {
     ctx.settings = { ...DEFAULTS, custom: {} };
+    useEngine(DEFAULTS.engine);
     ctx.saveSettings();
     applyLook();
     fillForm();

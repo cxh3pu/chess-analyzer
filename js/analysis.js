@@ -9,6 +9,7 @@ import { gradeMove, GRADES, BAD } from "./judge.js";
 import { BOTS } from "../config.js";
 import { botMove, recordBotResult } from "./bots.js";
 import { addMistakes } from "./bank.js";
+import { rivalBot, rivalMove, recordRivalResult, rivalReviewed } from "./rival.js";
 import { play, playMove } from "./sound.js";
 import {
   $, colorName, turnOf, uciToMove, moveToUci, checkSquare, winPct, formatEval, pvToSan, uciToSan,
@@ -169,7 +170,7 @@ export function createAnalysis(ctx) {
     const token = ++thinkToken;
     thinking = true;
     renderStatus();
-    const res = bot ? await botMove(engine, node.fen, bot) : await engine.run(node.fen, { movetime: settings().computerThinkMs, skill: level });
+    const res = bot ? await (bot.rival ? rivalMove(engine, node.fen, bot) : botMove(engine, node.fen, bot)) : await engine.run(node.fen, { movetime: settings().computerThinkMs, skill: level });
     if (token !== thinkToken) return;
     thinking = false;
     if (res.cancelled || !res.best || tip() !== node || !gameInProgress()) return active && refresh();
@@ -408,6 +409,10 @@ export function createAnalysis(ctx) {
     $("#review-progress").textContent = "";
     persistGame(true);
     bankMistakes();
+    if (mode === "play" && bot?.rival && reportColor && gameId) {
+      const summary = gameSummary(moveRecords(tree.mainline()), reportColor);
+      rivalReviewed(gameId, summary);
+    }
     play("end");
     refresh();
   }
@@ -654,7 +659,10 @@ export function createAnalysis(ctx) {
     stopClock();
     play("end");
     persistGame();
-    if (bot && tree.mainline().length > 2) {
+    if (bot?.rival && tree.mainline().length > 2) {
+      const r = recordRivalResult(bot, pgnResult(), playerColor);
+      if (r) setTimeout(() => toast(`Your strength: ${r.rating} (${r.diff >= 0 ? "+" : ""}${r.diff}). Your Rival will play at ${r.next} next.`, 4500), 600);
+    } else if (bot && tree.mainline().length > 2) {
       const r = recordBotResult(bot, pgnResult(), playerColor);
       if (r) setTimeout(() => toast(`Your bot rating: ${r.rating} (${r.diff >= 0 ? "+" : ""}${r.diff})`, 3500), 600);
     }
@@ -854,9 +862,9 @@ export function createAnalysis(ctx) {
     board.setMarks({});
   }
 
-  function newGame({ newMode, color, fen, tc, botId = null }) {
+  function newGame({ newMode, color, fen, tc, botId = null, botObj = null }) {
     resetGameState();
-    bot = newMode === "play" && botId ? BOTS.find((b) => b.id === botId) ?? null : null;
+    bot = newMode === "play" ? botObj ?? (botId ? BOTS.find((b) => b.id === botId) ?? null : null) : null;
     mode = newMode;
     playerColor = color;
     reportColor = newMode === "play" ? color : null;
@@ -1098,6 +1106,10 @@ export function createAnalysis(ctx) {
           // games vs the computer from before reviews were automatic
           if (g.you && !g.summary && args.review !== false) setTimeout(() => active && !reviewing && !reviewed && runReview(), 300);
         }
+      } else if (args.rival) {
+        const r = rivalBot();
+        newGame({ newMode: "play", color: args.color ?? "w", tc: args.tc ?? "none", botObj: r });
+        toast(`${r.avatar} Rival (${r.rating}): “${r.hello}”`, 3000);
       } else if (args.botId) {
         newGame({ newMode: "play", color: args.color ?? "w", tc: args.tc ?? "none", botId: args.botId });
         const b = BOTS.find((x) => x.id === args.botId);

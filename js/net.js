@@ -5,12 +5,66 @@
 // one being down doesn't matter). Those messages are encrypted with a key made
 // from the game code, so the broker can't read them. After set-up, moves and
 // chat go straight from one browser to the other.
-// A Google STUN server tells each browser its public address. Without a relay
-// (TURN) server, some strict networks (some mobile carriers, company
-// firewalls) can't connect directly.
+// A Google STUN server tells each browser its public address. On networks that
+// block direct connections (most mobile data), a relay (TURN) server passes the
+// game along — still end-to-end encrypted (DTLS), so the relay can't read it.
 
 const BROKERS = ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt", "wss://test.mosquitto.org:8081/mqtt"];
-const ICE = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }];
+const STUN = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
+
+// ------------------------------------------------------------------ relay (TURN)
+// The app asks an address for short-lived relay credentials (see turn-worker/).
+// Accepts Cloudflare's { iceServers: [...] | {...} } and Metered's plain array.
+let relaySource = () => "";
+let relayCache = null; // { url, servers, until }
+export const setRelaySource = (fn) => (relaySource = fn);
+
+async function relayServers() {
+  const url = (relaySource() ?? "").trim();
+  if (!url) return [];
+  if (relayCache?.url === url && relayCache.until > Date.now()) return relayCache.servers;
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) throw new Error(`relay address answered ${res.status}`);
+  const data = await res.json();
+  let list = Array.isArray(data) ? data : data.iceServers;
+  if (list && !Array.isArray(list)) list = [list];
+  const servers = (list ?? []).filter((s) => s?.urls);
+  if (!servers.length) throw new Error("relay address returned no servers");
+  relayCache = { url, servers, until: Date.now() + 50 * 60000 };
+  return servers;
+}
+
+/** STUN plus relay servers when one is set up. Never fails: no relay just means direct only. */
+async function iceServers() {
+  try {
+    return [...STUN, ...(await relayServers())];
+  } catch (e) {
+    console.warn("No relay:", e.message);
+    return STUN;
+  }
+}
+
+/** Checks the relay really hands out relay addresses. { ok, via } or { ok: false, reason }. */
+export async function testRelay() {
+  if (!(relaySource() ?? "").trim()) return { ok: false, reason: "none" };
+  let servers;
+  try {
+    relayCache = null;
+    servers = await relayServers();
+  } catch (e) {
+    return { ok: false, reason: `Couldn't get relay credentials: ${e.message}` };
+  }
+  const pc = new RTCPeerConnection({ iceServers: servers, iceTransportPolicy: "relay" });
+  pc.createDataChannel("t");
+  const found = new Promise((resolve) => {
+    pc.onicecandidate = (e) => e.candidate?.type === "relay" && resolve(e.candidate.protocol);
+    setTimeout(() => resolve(null), 7000);
+  });
+  await pc.setLocalDescription(await pc.createOffer());
+  const via = await found;
+  pc.close();
+  return via ? { ok: true, via: via.toUpperCase() } : { ok: false, reason: "The relay didn't answer. Check the address, or the relay's dashboard." };
+}
 const APP = "chess-analyzer";
 const ALPHA = "abcdefghijkmnpqrstuvwxyz23456789";
 export const rand = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => ALPHA[b % 32]).join("");
@@ -209,8 +263,9 @@ export class Peer {
 
   /** Joins the room on every broker that answers. Rejects if none does. */
   async start() {
-    const { topic, key } = await roomKeys(this.code);
+    const [{ topic, key }, ice] = await Promise.all([roomKeys(this.code), iceServers()]);
     this.key = key;
+    this.ice = ice;
     this.brokers = BROKERS.map((url) => new Broker(url, topic, (b) => this.#receive(b), () => this.onstate(this.online ? "online" : "offline")));
     await new Promise((resolve, reject) => {
       let failed = 0;
@@ -251,7 +306,7 @@ export class Peer {
   /** Guest: opens a channel to `dst`. Resolves with a Conn, or rejects after `ms`. */
   connect(dst, ms = 15000) {
     const connectionId = "c" + rand(10);
-    const pc = new RTCPeerConnection({ iceServers: ICE });
+    const pc = new RTCPeerConnection({ iceServers: this.ice });
     const channel = pc.createDataChannel("chess", { ordered: true });
     return new Promise((resolve, reject) => {
       const p = { pc, queue: [], remoteSet: false };
@@ -279,7 +334,7 @@ export class Peer {
     if (!id) return;
     if (type === "OFFER" && !this.pending.has(id)) {
       // Host: someone wants to join
-      const pc = new RTCPeerConnection({ iceServers: ICE });
+      const pc = new RTCPeerConnection({ iceServers: this.ice });
       const p = { pc, queue: this.early.get(id) ?? [], remoteSet: false };
       this.early.delete(id);
       p.timer = setTimeout(() => {
