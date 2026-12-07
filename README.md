@@ -92,6 +92,7 @@ pop-ups. Plus computer strength, think time, clock, engine depth, and all the lo
 | `js/sound.js` | Move sounds (generated, no sound files) |
 | `data/puzzles.json`, `data/openings.json` | Puzzle and opening data |
 | `vendor/` | Stockfish 19 (lite WebAssembly), chess.js, piece sets |
+| `stamp.py` | Run `py stamp.py` before publishing a change: adds fingerprints so browsers never mix old and new files |
 | `serve.py`, `START.cmd` | Local web server with caching off, so edits show on refresh |
 
 ## Licences — read before putting this online

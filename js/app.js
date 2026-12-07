@@ -275,3 +275,4 @@ window.addEventListener("hashchange", () => {
   const name = location.hash.slice(1);
   if (modes[name] && name !== activeName) ctx.switchMode(name);
 });
+window.appReady = true;

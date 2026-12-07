@@ -5,7 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1f1d1a">
   <title>Chess Analyzer</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=352cb120">
+  <!-- stamp:start (written by stamp.py — don't edit by hand) -->
+  <script type="importmap">{"imports": {"./config.js": "./config.js?v=76500003", "./vendor/chess.js": "./vendor/chess.js?v=802443be", "./js/analysis.js": "./js/analysis.js?v=b1c2b7e9", "./js/app.js": "./js/app.js?v=8641bf9d", "./js/board.js": "./js/board.js?v=9fe6202f", "./js/coords.js": "./js/coords.js?v=08e2c13e", "./js/editor.js": "./js/editor.js?v=8660f735", "./js/endgames.js": "./js/endgames.js?v=0d1ed9b7", "./js/engine.js": "./js/engine.js?v=2a89c864", "./js/home.js": "./js/home.js?v=7641d282", "./js/library.js": "./js/library.js?v=7038de05", "./js/openings.js": "./js/openings.js?v=d240a8e2", "./js/piece-classic.js": "./js/piece-classic.js?v=726fb62a", "./js/pieces.js": "./js/pieces.js?v=1ed80629", "./js/puzzles.js": "./js/puzzles.js?v=c9f063ba", "./js/report.js": "./js/report.js?v=760a142f", "./js/sound.js": "./js/sound.js?v=e003c379", "./js/stats.js": "./js/stats.js?v=eefe3f92", "./js/store.js": "./js/store.js?v=c73f29a5", "./js/tree.js": "./js/tree.js?v=9038de35", "./js/util.js": "./js/util.js?v=2049e950"}}</script>
+  <!-- stamp:end -->
 </head>
 <body data-mode="home">
   <!-- ============================================================ NAVIGATION -->
@@ -504,6 +507,17 @@
     </form>
   </dialog>
 
-  <script type="module" src="js/app.js"></script>
+  <script>
+    // If the app fails to start (e.g. a half-updated cache), offer a reload instead of a blank page
+    addEventListener("error", function () {
+      if (window.appReady || document.getElementById("boot-error")) return;
+      var d = document.createElement("div");
+      d.id = "boot-error";
+      d.style.cssText = "position:fixed;inset:auto 12px 12px;z-index:99;padding:14px;border-radius:10px;background:#2a2723;color:#ece6dc;font:15px system-ui;text-align:center";
+      d.innerHTML = 'The app didn’t load properly — usually just after an update. <button onclick="location.reload()" style="margin-left:8px;padding:6px 12px">Reload</button>';
+      document.body.appendChild(d);
+    }, true);
+  </script>
+  <script type="module" src="js/app.js?v=8641bf9d"></script>
 </body>
 </html>
