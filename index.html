@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chess Analyzer</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Chess Analyzer</h1>
+    <nav>
+      <button id="btn-new" class="btn primary">New game</button>
+      <button id="btn-import" class="btn">Import</button>
+      <button id="btn-export" class="btn">Export</button>
+      <button id="btn-settings" class="btn">Settings</button>
+    </nav>
+  </header>
+
+  <main class="layout">
+    <section class="board-area">
+      <div class="board-row">
+        <div id="evalbar" class="evalbar" title="Who's better: White fills from the bottom">
+          <div class="evalbar-white"></div>
+          <span class="evalbar-label"></span>
+        </div>
+        <div class="board-wrap">
+          <div id="board"></div>
+          <div id="promotion" class="promotion" hidden></div>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="btn icon" id="nav-start" title="Start (Home)">⏮</button>
+        <button class="btn icon" id="nav-back" title="Back (←)">◀</button>
+        <button class="btn icon" id="nav-fwd" title="Forward (→)">▶</button>
+        <button class="btn icon" id="nav-end" title="End (End)">⏭</button>
+        <button class="btn icon" id="btn-flip" title="Flip board (F)">⇅</button>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div id="status" class="status"></div>
+
+      <div id="play-bar" class="row" hidden>
+        <button id="btn-takeback" class="btn">Take back</button>
+        <button id="btn-resign" class="btn">Resign</button>
+      </div>
+
+      <div id="engine-box" class="card">
+        <div class="card-head">
+          <strong>Engine</strong>
+          <span id="engine-depth" class="muted"></span>
+          <label class="switch" title="Turn analysis on or off">
+            <input type="checkbox" id="engine-toggle" checked>
+            <span>Analyse</span>
+          </label>
+        </div>
+        <div id="engine-lines" class="lines"></div>
+        <div class="row">
+          <button id="btn-best" class="btn small">Play best move</button>
+          <button id="btn-reply" class="btn small" title="After you try a move, the engine answers it">Engine answers my moves: <b id="reply-state">off</b></button>
+        </div>
+        <p id="engine-hidden" class="muted" hidden>Engine help is off while you play. It switches on when the game ends — or turn on “Engine help during play” in Settings.</p>
+      </div>
+
+      <div id="review-box" class="card" hidden>
+        <div class="card-head"><strong>Game review</strong><span id="review-progress" class="muted"></span></div>
+        <svg id="graph" class="graph" viewBox="0 0 100 30" preserveAspectRatio="none"></svg>
+        <div id="review-summary" class="summary"></div>
+        <p id="move-verdict" class="verdict"></p>
+      </div>
+      <button id="btn-review" class="btn primary wide" hidden>Review this game</button>
+
+      <div class="card moves-card">
+        <div class="card-head">
+          <strong>Moves</strong>
+          <span class="muted small">Click any move, then play something else to test it</span>
+        </div>
+        <div id="moves" class="moves"></div>
+        <div class="row" id="variation-tools" hidden>
+          <button id="btn-promote" class="btn small">Make main line</button>
+          <button id="btn-delete" class="btn small">Delete from here</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- New game -->
+  <dialog id="dlg-new">
+    <form method="dialog">
+      <h2>New game</h2>
+      <fieldset>
+        <legend>Mode</legend>
+        <label><input type="radio" name="mode" value="play" checked> Play against the computer</label>
+        <label><input type="radio" name="mode" value="analysis"> Free board (move both sides yourself)</label>
+      </fieldset>
+      <fieldset id="new-play-opts">
+        <legend>You play</legend>
+        <label><input type="radio" name="color" value="w" checked> White</label>
+        <label><input type="radio" name="color" value="b"> Black</label>
+        <label><input type="radio" name="color" value="random"> Random</label>
+        <label class="stack">Computer strength: <b id="new-level-out"></b>
+          <input type="range" name="level" min="0" max="20" step="1">
+        </label>
+        <label><input type="checkbox" name="help"> Engine help during play</label>
+      </fieldset>
+      <label class="stack">Start from a position (FEN, optional)
+        <input type="text" name="fen" placeholder="Leave empty for the normal start">
+      </label>
+      <menu>
+        <button value="cancel" class="btn">Cancel</button>
+        <button value="ok" class="btn primary">Start</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <!-- Import -->
+  <dialog id="dlg-import">
+    <form method="dialog">
+      <h2>Import a game</h2>
+      <p class="muted">Paste a PGN (the game text from Chess.com, Lichess or any chess app) or a FEN (a single position).</p>
+      <textarea name="text" rows="10" placeholder='1. e4 e5 2. Nf3 Nc6 …'></textarea>
+      <p id="import-error" class="error"></p>
+      <menu>
+        <button value="cancel" class="btn">Cancel</button>
+        <button value="ok" class="btn primary">Import</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <!-- Export -->
+  <dialog id="dlg-export">
+    <form method="dialog">
+      <h2>Export</h2>
+      <label class="stack">PGN (with your variations)<textarea id="export-pgn" rows="8" readonly></textarea></label>
+      <label class="stack">Current position (FEN)<input id="export-fen" type="text" readonly></label>
+      <menu>
+        <button type="button" id="btn-copy-pgn" class="btn">Copy PGN</button>
+        <button type="button" id="btn-download-pgn" class="btn">Download .pgn</button>
+        <button value="close" class="btn primary">Close</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <!-- Settings -->
+  <dialog id="dlg-settings">
+    <form method="dialog" id="settings-form">
+      <h2>Settings</h2>
+      <div class="settings-grid">
+        <fieldset>
+          <legend>Look</legend>
+          <label class="stack">Theme <select name="theme" id="theme-select"></select></label>
+          <label class="stack">Piece size <input type="range" name="pieceSize" min="50" max="100"></label>
+          <label><input type="checkbox" name="showCoords"> Show coordinates</label>
+          <label><input type="checkbox" name="showArrows"> Show best-move arrow</label>
+          <label><input type="checkbox" name="showEvalBar"> Show evaluation bar</label>
+          <details>
+            <summary>Custom colours</summary>
+            <div id="color-pickers" class="color-grid"></div>
+          </details>
+        </fieldset>
+        <fieldset>
+          <legend>Analysis</legend>
+          <label class="stack">Depth: <b data-out="depth"></b><input type="range" name="depth" min="10" max="30"></label>
+          <label class="stack">Lines shown: <b data-out="lines"></b><input type="range" name="lines" min="1" max="5"></label>
+          <label class="stack">Review depth: <b data-out="reviewDepth"></b><input type="range" name="reviewDepth" min="8" max="22"></label>
+        </fieldset>
+        <fieldset>
+          <legend>Playing the computer</legend>
+          <label><input type="checkbox" name="helpDuringPlay"> Engine help during play</label>
+          <label class="stack">Strength: <b data-out="computerLevel"></b><input type="range" name="computerLevel" min="0" max="20"></label>
+          <label class="stack">Think time (ms): <b data-out="computerThinkMs"></b><input type="range" name="computerThinkMs" min="100" max="5000" step="100"></label>
+        </fieldset>
+      </div>
+      <menu>
+        <button type="button" id="btn-reset-settings" class="btn">Reset to defaults</button>
+        <button value="close" class="btn primary">Done</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
