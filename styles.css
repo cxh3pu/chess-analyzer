@@ -307,6 +307,14 @@ body:not([data-mode="analysis"]) .evalbar, body:not([data-mode="analysis"]) #nav
 .points li .btn { margin-top: 6px; }
 .moments button { font: inherit; font-size: 13px; text-align: left; color: var(--text); background: none; border: 0; padding: 4px 0; cursor: pointer; display: block; }
 .moments button:hover { color: var(--accent); }
+.where { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 12px 0; }
+.where > b { grid-column: 1 / -1; font-size: 13px; }
+.where button { font: inherit; text-align: left; color: var(--text); background: var(--raise); border: 1px solid var(--line); border-radius: var(--r); padding: 8px 10px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.where button:hover { border-color: var(--line-strong); background: var(--hover); }
+.drill-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.drill .pv { color: var(--muted); }
+.drill .pv b { color: var(--text); }
+.drill-point { font-weight: 600; color: var(--warn); }
 
 /* ---------- puzzles ---------- */
 .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -403,6 +411,11 @@ body:not([data-mode="analysis"]) .evalbar, body:not([data-mode="analysis"]) #nav
 .game-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--r); background: var(--panel); border: 1px solid var(--line); }
 .home-card .game-row, .card .game-row { background: var(--raise); }
 .game-row .g-main { flex: 1; display: flex; flex-direction: column; font-size: 14px; }
+@media (max-width: 560px) {
+  .game-row { flex-wrap: wrap; gap: 8px 10px; }
+  .game-row .g-main { flex: 1 1 calc(100% - 90px); min-width: 0; }
+  .game-row .btn[data-act="guided"], .game-row .btn[data-act="open"] { flex: 1 1 0; }
+}
 .result { font: 600 12px var(--font-ui); min-width: 64px; text-align: center; padding: 5px 6px; border-radius: var(--r-sm);
   background: color-mix(in srgb, var(--text) 10%, transparent); }
 .result.win { background: rgb(63 185 80 / .22); color: #7ee08f; }

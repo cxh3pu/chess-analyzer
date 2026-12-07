@@ -6,7 +6,7 @@
 // They get more reliable the more reviewed games there are.
 
 import { Chess } from "../vendor/chess.js";
-import { winPct, evalScore, uciToMove } from "./util.js";
+import { winPct, evalScore, uciToMove, uciToSan } from "./util.js";
 import { gradeMove } from "./judge.js";
 
 /**
@@ -75,8 +75,9 @@ function isCapture(fen, uci) {
  * One record per move of a reviewed main line (nodes must have eval, best, drop, tag).
  * Kept small so hundreds of games fit in the browser's storage.
  */
-export function moveRecords(line) {
+export function moveRecords(line, clocks = null) {
   const out = [];
+  const timed = clocks && clocks.length >= line.length - 1;
   for (const node of line.slice(1)) {
     const mover = node.move.color;
     const sign = mover === "w" ? 1 : -1;
@@ -99,6 +100,7 @@ export function moveRecords(line) {
       hung: err && isCapture(node.fen, node.best) ? 1 : 0,
       allowedMate: (after?.mate ?? 0) * sign < 0 && !((before?.mate ?? 0) * sign < 0) ? 1 : 0,
       win: Math.round(mover === "w" ? winPct(after) : 100 - winPct(after)), // your winning chances after the move
+      ...(timed ? { t: clocks[ply - 1] } : {}), // seconds left on your clock after the move
     });
   }
   return out;
@@ -133,7 +135,98 @@ export function gameSummary(records, color) {
     allowedMate: mine.reduce((a, r) => a + r.allowedMate, 0),
     peak: Math.max(...mine.map((r) => r.win)),
     low: Math.min(...mine.map((r) => r.win)),
+    // mistakes and blunders made with under 30 seconds left (games with clock times only)
+    ...(mine.some((r) => r.t != null)
+      ? { timed: 1, timeErr: mine.filter((r) => r.t != null && r.t < 30 && (r.tag === "mistake" || r.tag === "blunder")).length }
+      : {}),
   };
+}
+
+// ---------------------------------------------------------------- saved reviews, turning points, reasons
+
+/** Clock times from a PGN with [%clk h:mm:ss] comments (Chess.com, Lichess): seconds left after each move, or null. */
+export function clocksFromPgn(pgn) {
+  const out = [...String(pgn).matchAll(/\[%clk\s+(\d+):(\d+):(\d+(?:\.\d+)?)\]/g)].map((m) => Math.round(+m[1] * 3600 + +m[2] * 60 + +m[3]));
+  return out.length ? out : null;
+}
+
+/** The engine's verdict on every position of a reviewed main line, small enough to keep with the game. */
+export function encodeEvals(line) {
+  return line.map((n) => {
+    const e = n.eval ?? { cp: 0 };
+    const v = e.mate != null ? (e.mate === 0 ? `m0${e.winner ?? ""}` : `m${e.mate}`) : Math.round(e.cp ?? 0);
+    return n.best ? [v, n.best] : [v];
+  });
+}
+
+/** Puts saved verdicts back on a main line. False if they don't fit (the moves changed). */
+export function applyEvals(line, evals) {
+  if (!Array.isArray(evals) || evals.length !== line.length) return false;
+  for (const [i, node] of line.entries()) {
+    const [v, best] = evals[i];
+    node.eval = typeof v === "number" ? { cp: v } : v.startsWith("m0") ? { mate: 0, winner: v.slice(2) || undefined } : { mate: Number(v.slice(1)) };
+    node.best = best ?? null;
+  }
+  return true;
+}
+
+/** Your winning chances (0–100) at a node, from `color`'s side. */
+const chancesFor = (node, color) => (color === "w" ? winPct(node.eval) : 100 - winPct(node.eval));
+
+/**
+ * Where a game went wrong for `color`:
+ *  turn  – the move that decided it: after it you never got back to level, or, if you didn't lose, your worst move
+ *  began – the first move of the slide before it, when the position started to get worse (null if it went in one move)
+ */
+export function turningPoints(line, color) {
+  const mine = line.slice(1).filter((n) => n.move.color === color && n.eval && n.parent.eval);
+  if (!mine.length) return { turn: null, began: null };
+  const last = chancesFor(line[line.length - 1], color);
+  let turn = null;
+  if (last < 40) {
+    // the last of your moves that took you from level-or-better to worse, for good
+    for (let i = mine.length - 1; i >= 0; i--) {
+      const n = mine[i];
+      if (chancesFor(n.parent, color) >= 45 && chancesFor(n, color) < 45 && (n.drop ?? 0) >= 10) {
+        const rest = line.slice(line.indexOf(n) + 1);
+        if (rest.every((x) => !x.eval || chancesFor(x, color) < 50)) turn = n;
+        break;
+      }
+    }
+  }
+  if (!turn) {
+    const worst = [...mine].sort((a, b) => (b.drop ?? 0) - (a.drop ?? 0))[0];
+    if ((worst.drop ?? 0) >= 20) turn = worst;
+  }
+  if (!turn) return { turn: null, began: null };
+  // walk back over your moves while each one lost a little ground, up to ten moves
+  const idx = mine.indexOf(turn);
+  let began = null;
+  for (let i = idx - 1; i >= 0 && idx - i <= 10; i--) {
+    if ((mine[i].drop ?? 0) >= 5) began = mine[i];
+    else break;
+  }
+  // only worth showing if the slide itself cost something
+  if (began && chancesFor(began.parent, color) - chancesFor(turn.parent, color) < 8) began = null;
+  return { turn, began };
+}
+
+/** Plain-words reason a move of yours was bad, from the engine's verdicts. */
+export function errorReason(node) {
+  const color = node.move.color;
+  const sign = color === "w" ? 1 : -1;
+  const before = node.parent.eval ?? {};
+  const after = node.eval ?? {};
+  const reply = node.best ? uciToSan(node.fen, node.best) : null;
+  const best = node.parent.best ? uciToSan(node.parent.fen, node.parent.best) : null;
+  if ((before.mate ?? 0) * sign > 0 && !((after.mate ?? 0) * sign > 0))
+    return `You had a forced mate in ${before.mate * sign}, starting with ${best}.`;
+  if ((after.mate ?? 0) * sign < 0 && !((before.mate ?? 0) * sign < 0))
+    return `This lets your opponent force mate in ${Math.abs(after.mate)}${reply ? `, starting with ${reply}` : ""}.`;
+  if (node.best && isCapture(node.fen, node.best)) return `It leaves something to be taken: ${reply}.`;
+  if (node.parent.best && isCapture(node.parent.fen, node.parent.best) && (node.drop ?? 0) >= 20) return `You missed a chance to win material with ${best}.`;
+  if (reply) return `Your opponent's best answer is ${reply}, and your position gets worse.`;
+  return "";
 }
 
 /** Short strengths / weaknesses for one game. */
@@ -160,7 +253,7 @@ export function gameTakeaways(s) {
 }
 
 /**
- * The full report across all your reviewed games against the computer,
+ * The full report across all your reviewed games (against the computer and imported),
  * plus puzzle themes. games: saved games with .summary; puzzleHistory: progress.puzzle.history
  */
 export function strengthReport(games, puzzleHistory, puzzleRating) {
@@ -209,7 +302,8 @@ export function strengthReport(games, puzzleHistory, puzzleRating) {
   const losing = reviewed.filter((g) => g.summary.low <= 15);
   const saved = losing.filter((g) => outcome(g) !== "loss").length;
   const wins = reviewed.filter((g) => outcome(g) === "win");
-  report.bestWinLevel = wins.length ? Math.max(...wins.map((g) => g.level ?? 0)) : null;
+  const levelWins = wins.filter((g) => g.level != null);
+  report.bestWinLevel = levelWins.length ? Math.max(...levelWins.map((g) => g.level)) : null;
 
   const tentative = n < 5 ? " (early read — play more games to confirm)" : "";
   const go = (text, mode, args = {}) => report.tips.push({ text, mode, args });
@@ -271,6 +365,39 @@ export function strengthReport(games, puzzleHistory, puzzleRating) {
   for (const t of weakT) {
     report.bad.push(`Puzzles: ${t.theme.replace(/([A-Z])/g, " $1").toLowerCase()} trips you up (${t.pct}% of ${t.n}).`);
     go(`More ${t.theme.replace(/([A-Z])/g, " $1").toLowerCase()} puzzles.`, "puzzles", { theme: t.theme });
+  }
+
+  // ---- time trouble (games with clock times: imported from Chess.com or Lichess)
+  const timed = reviewed.filter((g) => g.summary.timed);
+  const timedErr = timed.reduce((a, g) => a + g.summary.blunders + g.summary.mistakes, 0);
+  const lowTime = timed.reduce((a, g) => a + (g.summary.timeErr ?? 0), 0);
+  report.time = timed.length ? { games: timed.length, errors: timedErr, lowTime } : null;
+  if (timed.length >= 3 && timedErr >= 4) {
+    const pct = Math.round((lowTime / timedErr) * 100);
+    if (pct >= 30) report.bad.push(`${pct}% of your mistakes in timed games come with under 30 seconds left. Spend less time early on so you have time at the end.`);
+    else if (pct <= 10) report.good.push("Time trouble isn't costing you: few mistakes come with the clock nearly out.");
+  }
+
+  // ---- openings: your results and accuracy in the ones you play most
+  const byOpening = new Map();
+  for (const g of games.filter((x) => x.you && x.opening)) {
+    const name = g.opening.split(":")[0].trim();
+    const s = byOpening.get(name) ?? { name, n: 0, win: 0, draw: 0, loss: 0, acc: [] };
+    s.n++;
+    const o = outcome(g);
+    if (o) s[o]++;
+    if (g.summary?.phases?.opening) s.acc.push(g.summary.phases.opening.acc);
+    byOpening.set(name, s);
+  }
+  report.openings = [...byOpening.values()]
+    .filter((s) => s.n >= 2)
+    .sort((a, b) => b.n - a.n)
+    .slice(0, 8)
+    .map((s) => ({ ...s, score: Math.round(((s.win + s.draw / 2) / Math.max(1, s.win + s.draw + s.loss)) * 100), acc: s.acc.length ? Math.round(s.acc.reduce((a, b) => a + b, 0) / s.acc.length) : null }));
+  const weakOpening = report.openings.filter((o) => o.n >= 4 && o.score <= 35).sort((a, b) => a.score - b.score)[0];
+  if (weakOpening) {
+    report.bad.push(`The ${weakOpening.name} goes badly for you: ${weakOpening.score}% score from ${weakOpening.n} games.`);
+    go(`Drill the ${weakOpening.name} in the opening trainer.`, "openings");
   }
 
   if (!report.tips.length) go("Keep playing reviewed games at a level that wins about half the time.", "analysis");

@@ -9,7 +9,7 @@
 import { Chess } from "../vendor/chess.js";
 import { GameTree } from "./tree.js";
 import { listGames, saveGame, getGame } from "./library.js";
-import { moveRecords, gameSummary, classifyLine, moveAccuracy } from "./report.js";
+import { moveRecords, gameSummary, classifyLine, moveAccuracy, clocksFromPgn, encodeEvals } from "./report.js";
 import { addMistakes } from "./bank.js";
 import { loadOpenings, openingAt } from "./util.js";
 
@@ -34,7 +34,7 @@ function fail(res) {
 
 async function fetchLichess(user, max) {
   const q = new URLSearchParams({
-    max: String(max), moves: "true", tags: "true", clocks: "false", evals: "false", opening: "true",
+    max: String(max), moves: "true", tags: "true", clocks: "true", evals: "false", opening: "true",
     perfType: "ultraBullet,bullet,blitz,rapid,classical,correspondence",
   });
   const res = await fetch(`https://lichess.org/api/games/user/${encodeURIComponent(user)}?${q}`, { headers: { Accept: "application/x-chess-pgn" } });
@@ -86,6 +86,11 @@ export function saveImported(site, user, items) {
   // oldest first, so the newest game ends up at the top of the list
   for (const it of [...items].reverse()) {
     if (it.sourceId && have.has(it.sourceId)) {
+      // games imported before clock times were kept: add them now
+      const old = listGames().find((g) => g.sourceId === it.sourceId);
+      const clocks = clocksFromPgn(it.pgn);
+      // (its review runs again in the background so the time-trouble numbers include it)
+      if (old && !old.clocks && clocks) saveGame({ id: old.id, clocks, summary: undefined, evals: undefined });
       skipped++;
       continue;
     }
@@ -118,6 +123,7 @@ export function saveImported(site, user, items) {
       sourceId: it.sourceId ?? undefined,
       ratings: { w: h.WhiteElo, b: h.BlackElo },
       timeControl: h.TimeControl,
+      clocks: clocksFromPgn(it.pgn) ?? undefined,
     });
     if (it.sourceId) have.add(it.sourceId);
     added++;
@@ -165,7 +171,7 @@ export async function reviewGame(engine, id, depth, onMove) {
     const ns = line.slice(1).filter((n) => n.move.color === c);
     return ns.length ? Math.round(ns.reduce((a, n) => a + moveAccuracy(n.drop ?? 0), 0) / ns.length) : null;
   };
-  saveGame({ id, summary: gameSummary(moveRecords(line), g.you), accuracy: { w: accuracy("w"), b: accuracy("b") } });
+  saveGame({ id, summary: gameSummary(moveRecords(line, g.clocks), g.you), accuracy: { w: accuracy("w"), b: accuracy("b") }, evals: encodeEvals(line) });
   const added = addMistakes(
     line
       .slice(1)

@@ -7,7 +7,7 @@ import { strengthReport, PHASES, PHASE_NAME } from "./report.js";
 import { ENDGAMES } from "./endgames.js";
 import { nice } from "./puzzles.js";
 import { gameRow, outcomeOf } from "./home.js";
-import { $, $$, download, toast } from "./util.js";
+import { $, $$, download, toast, escapeHtml } from "./util.js";
 import { fetchGames, saveImported, unreviewedImports, reviewGame, SITES } from "./import.js";
 import { load, save as saveKey } from "./store.js";
 
@@ -140,7 +140,7 @@ export function createStats(ctx) {
 
     if (!r.games) {
       el.innerHTML = `<article class="card"><h3>Your strength report</h3>
-        <p>This report reads your <b>reviewed games against the computer</b> and your puzzle results, then tells you what you do well and what costs you points.</p>
+        <p>This report reads your <b>reviewed games</b> (against the computer and imported from Lichess or Chess.com) and your puzzle results, then tells you what you do well and what costs you points.</p>
         <p class="muted">You don't have a reviewed game yet. Play one — with "Review my game automatically" on (Settings → Playing) it's reviewed as soon as it ends.</p>
         <div class="row"><button class="btn primary" id="rp-play">Play the computer</button></div>
         ${themeRows.length ? `<h4>Puzzle themes so far</h4>${themeTable(themeRows)}` : ""}
@@ -169,12 +169,18 @@ export function createStats(ctx) {
             <tr><td>Mistakes per game</td><td class="num">${r.rates.mistakes.toFixed(1)}</td></tr>
             <tr><td>Pieces left hanging per game</td><td class="num">${r.rates.hung.toFixed(1)}</td></tr>
             <tr><td>Missed wins per game</td><td class="num">${r.rates.missedWin.toFixed(1)}</td></tr>
+            ${r.time ? `<tr><td>Mistakes with under 30 seconds left</td><td class="num">${r.time.lowTime} of ${r.time.errors}</td></tr>` : ""}
             <tr><td>Best level beaten</td><td class="num">${r.bestWinLevel ?? "–"}</td></tr>
           </tbody></table></article>
         <article class="card"><h3>What to practise next</h3><ul class="points">${tips.join("")}</ul></article>
       </div>
+      ${r.openings.length ? `<article class="card"><h3>Your openings</h3>
+        <table class="table"><thead><tr><th>Opening</th><th class="num">Games</th><th class="num">Won–drawn–lost</th><th class="num">Score</th><th class="num">Opening accuracy</th></tr></thead><tbody>${r.openings
+          .map((o) => `<tr><td>${escapeHtml(o.name)}</td><td class="num">${o.n}</td><td class="num">${o.win}–${o.draw}–${o.loss}</td><td class="num">${o.score}%</td><td class="num">${o.acc != null ? o.acc + "%" : "–"}</td></tr>`)
+          .join("")}</tbody></table>
+        <p class="muted small">Openings you've played at least twice. A low score in one you play often is the first one to learn properly.</p></article>` : ""}
       ${themeRows.length ? `<article class="card"><h3>Puzzle themes</h3>${themeTable(themeRows)}</article>` : ""}
-      <p class="muted small">Based on your last ${r.games} reviewed games against the computer and ${p.puzzle.history.length} puzzles. "Estimated strength" is a rough guide from how many points your moves lose on average — not an official rating.</p>`;
+      <p class="muted small">Based on your last ${r.games} reviewed games and ${p.puzzle.history.length} puzzles. "Estimated strength" is a rough guide from how many points your moves lose on average — not an official rating.</p>`;
     el.querySelectorAll("[data-tip]").forEach((b) => {
       const t = r.tips[Number(b.dataset.tip)];
       b.onclick = () => (t.mode === "analysis" ? ctx.switchMode("home") : ctx.switchMode(t.mode, t.args));
@@ -362,6 +368,7 @@ export function createStats(ctx) {
     const id = e.target.closest(".game-row")?.dataset.id;
     if (!b || !id) return;
     if (b.dataset.act === "open") return ctx.switchMode("analysis", { gameId: id });
+    if (b.dataset.act === "guided") return ctx.switchMode("analysis", { gameId: id, guided: true });
     if (confirm("Delete this game? This can't be undone.")) {
       deleteGame(id);
       renderGames();

@@ -4,7 +4,7 @@
 import { Chess, validateFen } from "../vendor/chess.js";
 import { GameTree } from "./tree.js";
 import { saveGame, getGame, updateProgress } from "./library.js";
-import { moveRecords, gameSummary, gameTakeaways, classifyLine, PHASES, PHASE_NAME } from "./report.js";
+import { moveRecords, gameSummary, gameTakeaways, classifyLine, PHASES, PHASE_NAME, encodeEvals, applyEvals, turningPoints, errorReason } from "./report.js";
 import { gradeMove, GRADES, BAD } from "./judge.js";
 import { BOTS } from "../config.js";
 import { botMove, recordBotResult } from "./bots.js";
@@ -40,7 +40,10 @@ export function createAnalysis(ctx) {
   let bot = null; // the bot you're playing (from config BOTS), or null for the plain level slider
   let reportColor = null; // whose play the game report is about (you, in games vs the computer)
   let savedOnEnd = false;
-  let drill = null; // practise-my-mistakes state
+  let drill = null; // guided review state
+  let gameClocks = null; // seconds left after each move, for imported games that had a clock
+  const ERR_TAGS = ["blunder", "mistake", "inaccuracy"];
+  const GUIDED_FIRST = 3; // the guided review starts with your worst three
   let active = false;
   let premove = null; // { from, to } your move queued while the computer thinks
   const cache = new Map(); // fen → { lines, best, depth, legal }
@@ -411,7 +414,7 @@ export function createAnalysis(ctx) {
     persistGame(true);
     bankMistakes();
     if (mode === "play" && bot?.rival && reportColor && gameId) {
-      const summary = gameSummary(moveRecords(tree.mainline()), reportColor);
+      const summary = gameSummary(moveRecords(tree.mainline(), gameClocks), reportColor);
       rivalReviewed(gameId, summary);
     }
     play("end");
@@ -472,7 +475,7 @@ export function createAnalysis(ctx) {
   function renderVerdict() {
     const el = $("#move-verdict");
     const n = current;
-    if (!reviewed || !n.move || !tree.isMainline(n) || !n.parent.best) return (el.innerHTML = "");
+    if (drill || !reviewed || !n.move || !tree.isMainline(n) || !n.parent.best) return (el.innerHTML = "");
     const words = {
       brilliant: "brilliant", great: "a great move", best: "the best move", excellent: "excellent", good: "good",
       book: "a book move", inaccuracy: "an inaccuracy", mistake: "a mistake", blunder: "a blunder",
@@ -500,19 +503,55 @@ export function createAnalysis(ctx) {
     if (added) setTimeout(() => toast(`${added} mistake${added === 1 ? "" : "s"} added to Train → Mistakes. They'll come back until you fix them.`, 4000), 1200);
   }
 
+  /** Whose moves the guided review looks at: yours in your games, both sides on a free board. */
+  function reviewSide() {
+    return reportColor ?? (mode === "play" ? playerColor : null);
+  }
+
+  /** Your inaccuracies, mistakes and blunders, worst first. */
   function mistakeNodes() {
+    const side = reviewSide();
     return tree
       .mainline()
       .slice(1)
-      .filter((n) => (n.tag === "mistake" || n.tag === "blunder") && n.parent.best && (mode !== "play" || n.move.color === playerColor));
+      .filter((n) => ERR_TAGS.includes(n.tag) && n.parent.best && n.parent.best !== n.uci && (!side || n.move.color === side))
+      .sort((a, b) => (b.drop ?? 0) - (a.drop ?? 0));
   }
 
+  function moveLabel(n) {
+    const [, t, , , , full] = n.parent.fen.split(" ");
+    return `${full}${t === "w" ? "." : "…"} ${n.move.san}`;
+  }
+
+  /** Winning chances (0–100) for the side that moved into `node`, before and after. */
+  function chanceSwing(n) {
+    const c = n.move.color;
+    const pct = (x) => Math.round(c === "w" ? winPct(x.eval) : 100 - winPct(x.eval));
+    return [pct(n.parent), pct(n)];
+  }
+
+  /** Guided review: your worst moves first. Guess the better move, then see it and why. */
   function startDrill() {
     const list = mistakeNodes();
-    if (!list.length) return toast("No mistakes to practise in this game.");
+    if (!list.length) return toast("Nothing to review: no inaccuracies, mistakes or blunders in this game.");
     engine.stop();
-    drill = { list, i: 0, tries: 0, fen: null, locked: false };
+    const side = reviewSide();
+    drill = { list, i: 0, limit: Math.min(GUIDED_FIRST, list.length), tries: 0, fen: null, locked: false, found: 0, seen: 0, revealed: false, points: side ? turningPoints(tree.mainline(), side) : {} };
     loadDrillPosition();
+    renderPanels();
+    if (matchMedia("(max-width: 900px)").matches) scrollTo({ top: 0, behavior: "smooth" });
+    else $("#mistake-drill").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+
+  function drillTitle(node) {
+    const name = { blunder: "Blunder", mistake: "Mistake", inaccuracy: "Inaccuracy" }[node.tag];
+    return `<span class="tag-${node.tag}">${name}</span> · ${drill.i + 1} of ${drill.limit}`;
+  }
+
+  function pointNote(node) {
+    if (node === drill.points.turn) return `<p class="drill-point">This is where the game turned.</p>`;
+    if (node === drill.points.began) return `<p class="drill-point">This is where it started to slip, ${drill.points.turn ? `before ${moveLabel(drill.points.turn)}` : "before the big mistake"}.</p>`;
+    return "";
   }
 
   function loadDrillPosition() {
@@ -520,30 +559,39 @@ export function createAnalysis(ctx) {
     drill.fen = node.parent.fen;
     drill.tries = 0;
     drill.locked = false;
+    drill.revealed = false;
+    drill.seen++;
     const chess = new Chess(drill.fen);
     board.setOrientation(chess.turn());
     board.setPosition(drill.fen, { lastMove: node.parent.move ? node.parent.move : null, check: checkSquare(chess) });
     board.setArrows([]);
     board.setMarks({});
-    renderDrill(`You played <b>${node.move.san}</b> here (${node.tag}). Find a better move for ${colorName(chess.turn())}.`);
+    const [b, a] = chanceSwing(node);
+    renderDrill(
+      `${pointNote(node)}<p>You played <b>${moveLabel(node)}</b> here. Your winning chances went from ${b}% to ${a}%.</p><p>Find a better move for ${colorName(chess.turn())}.</p>`,
+    );
   }
 
-  function renderDrill(msg) {
+  function renderDrill(msg, actions = null) {
     const el = $("#mistake-drill");
     el.hidden = !drill;
     if (!drill) return;
+    const node = drill.list[drill.i];
+    const lastShown = drill.i + 1 >= drill.limit;
+    const btns = actions ?? [
+      !drill.revealed && `<button class="btn small" data-drill="show">Show the answer</button>`,
+      `<button class="btn small${drill.revealed ? " primary" : ""}" data-drill="next">${lastShown ? "Finish" : "Next move"}</button>`,
+      `<button class="btn small" data-drill="stop">Stop</button>`,
+    ];
     el.innerHTML = `
-      <div class="drill-head"><b>Mistake ${drill.i + 1} of ${drill.list.length}</b></div>
-      <p>${msg}</p>
-      <div class="row">
-        <button class="btn small" data-drill="show">Show the answer</button>
-        <button class="btn small" data-drill="next">${drill.i + 1 < drill.list.length ? "Next mistake" : "Finish"}</button>
-        <button class="btn small" data-drill="stop">Stop</button>
-      </div>`;
+      <div class="drill-head"><b>${node ? drillTitle(node) : "Guided review"}</b>${node ? `<span class="muted small">move ${node.parent.fen.split(" ")[5]}</span>` : ""}</div>
+      ${msg}
+      <div class="row">${btns.filter(Boolean).join("")}</div>`;
     renderStatus();
   }
 
   async function drillMove(from, to) {
+    if (drill.revealed) return board.render();
     const move = await resolveMove(drill.fen, from, to);
     if (!move) return board.render();
     const node = drill.list[drill.i];
@@ -553,9 +601,15 @@ export function createAnalysis(ctx) {
     board.setPosition(chess.fen(), { lastMove: m, check: checkSquare(chess) });
     const uci = moveToUci(m);
     if (uci === best) return drillSolved(m.san, true);
+    if (uci === node.uci) {
+      play("bad");
+      board.shake();
+      board.setPosition(drill.fen, { lastMove: node.parent.move ?? null, check: checkSquare(new Chess(drill.fen)) });
+      return renderDrill(`${pointNote(node)}<p>That's the move you played in the game. Look for something else.</p>`);
+    }
     // Not the engine's top move: accept it if it's nearly as good
     drill.locked = true;
-    renderDrill(`Checking <b>${m.san}</b>…`);
+    renderDrill(`<p>Checking <b>${m.san}</b>…</p>`);
     const res = await engine.run(chess.fen(), { depth: 14 });
     if (!drill || drill.list[drill.i] !== node) return;
     const mover = m.color;
@@ -569,43 +623,93 @@ export function createAnalysis(ctx) {
     board.shake();
     board.setPosition(drill.fen, { lastMove: node.parent.move ?? null, check: checkSquare(new Chess(drill.fen)) });
     renderDrill(
-      `<span class="tag-mistake">${m.san} isn't good enough</span> — try again.` +
-        (drill.tries >= 2 ? ` <span class="muted">Hint: move the piece on ${best.slice(0, 2)}.</span>` : ""),
+      `${pointNote(node)}<p><span class="tag-mistake">${m.san} isn't good enough.</span> Try again.` +
+        (drill.tries >= 2 ? ` <span class="muted">Hint: move the piece on ${best.slice(0, 2)}.</span>` : "") +
+        `</p>`,
     );
     if (drill.tries >= 2) board.setMarks({ [best.slice(0, 2)]: "hint" });
   }
 
   function drillSolved(san, exact) {
-    drill.locked = true;
     play("good");
     updateProgress((p) => p.mistakes.fixed++);
-    renderDrill(`<span class="tag-best">${san}: ${exact ? "the best move." : "that works too."}</span>`);
+    drill.found++;
+    reveal(`<p><span class="tag-best">${san}: ${exact ? "the best move." : "that works too."}</span></p>`);
+  }
+
+  /** Shows the best move, the line that follows, and what went wrong with yours. */
+  async function reveal(lead = "") {
+    const node = drill.list[drill.i];
+    drill.revealed = true;
+    drill.locked = true;
+    const best = node.parent.best;
+    const chess = new Chess(drill.fen);
+    board.setPosition(drill.fen, { lastMove: node.parent.move ?? null, check: checkSquare(chess) });
+    board.setMarks({});
+    board.setArrows([{ from: best.slice(0, 2), to: best.slice(2, 4) }]);
+    const why = errorReason(node);
+    const body = (line) =>
+      `${lead}${pointNote(node)}
+      <p>Best was <b>${uciToSan(drill.fen, best)}</b>.${line ? ` The line: <span class="pv">${line}</span>` : ""}</p>
+      ${why ? `<p><b>${node.move.san}</b> was ${{ blunder: "a blunder", mistake: "a mistake", inaccuracy: "an inaccuracy" }[node.tag]}. ${why}</p>` : ""}
+      <p><button class="btn small" data-drill="see">See it in the game</button></p>`;
+    const pv = node.parent.eval?.pv;
+    if (pv?.length > 1) return renderDrill(body(pvToSan(drill.fen, pv, 8)));
+    renderDrill(body(`<span class="muted">working it out…</span>`));
+    const res = await engine.run(drill.fen, { depth: 14 });
+    if (!drill || drill.list[drill.i] !== node || res.cancelled) return;
+    renderDrill(body(res.lines[0]?.pv?.length ? pvToSan(drill.fen, res.lines[0].pv, 8) : ""));
+  }
+
+  function finishDrill() {
+    const { found, seen, list, limit } = drill;
+    const left = list.length - limit;
+    play("end");
+    const points = drill.points;
+    const where = points.turn
+      ? `<p>The game turned at <b>${moveLabel(points.turn)}</b>${points.began ? `, and it started to slip at <b>${moveLabel(points.began)}</b>` : ""}.</p>`
+      : "";
+    drill.done = true;
+    if (gameId && reportColor) saveGame({ id: gameId, guided: true });
+    renderDrill(
+      `<p>You found ${found} of ${seen} better moves.</p>${where}
+      ${reportColor ? `<p class="muted small">Your mistakes and blunders from this game are in Train → Mistakes and come back on later days until you get them right.</p>` : ""}`,
+      [
+        left > 0 && `<button class="btn small primary" data-drill="more">Keep going: ${left} smaller one${left === 1 ? "" : "s"}</button>`,
+        `<button class="btn small${left > 0 ? "" : " primary"}" data-drill="stop">Done</button>`,
+      ],
+    );
+    $("#mistake-drill .drill-head").innerHTML = "<b>Guided review done</b>";
   }
 
   function drillAction(what) {
     if (!drill) return;
     if (what === "stop") return stopDrill();
-    if (what === "show") {
-      const best = drill.list[drill.i].parent.best;
-      board.setArrows([{ from: best.slice(0, 2), to: best.slice(2, 4) }]);
-      return renderDrill(`The best move was <b>${uciToSan(drill.fen, best)}</b>.`);
+    if (what === "show") return reveal();
+    if (what === "see") {
+      const node = drill.list[drill.i];
+      stopDrill();
+      return goTo(node);
+    }
+    if (what === "more") {
+      drill.limit = drill.list.length;
+      drill.i++;
+      return loadDrillPosition();
     }
     if (what === "next") {
+      if (drill.i + 1 >= drill.limit) return finishDrill();
       drill.i++;
-      if (drill.i >= drill.list.length) {
-        play("end");
-        stopDrill();
-        return toast("All mistakes practised.");
-      }
       loadDrillPosition();
     }
   }
 
   function stopDrill() {
+    engine.stop();
     drill = null;
     board.setMarks({});
+    board.setArrows([]);
     $("#mistake-drill").hidden = true;
-    board.setOrientation(mode === "play" ? playerColor : board.orientation);
+    board.setOrientation(reportColor ?? (mode === "play" ? playerColor : board.orientation));
     refresh();
   }
 
@@ -617,7 +721,7 @@ export function createAnalysis(ctx) {
     if (mode !== "play" && !gameId && !force) return;
     tree.headers.Result = pgnResult();
     const known = (v) => v && !/^\?+$/.test(v) && !v.includes("?");
-    const summary = reviewed && reportColor ? gameSummary(moveRecords(tree.mainline()), reportColor) : undefined;
+    const summary = reviewed && reportColor ? gameSummary(moveRecords(tree.mainline(), gameClocks), reportColor) : undefined;
     const entry = {
       id: gameId ?? undefined,
       date: known(tree.headers.Date) ? tree.headers.Date : new Date().toISOString().slice(0, 10).replaceAll("-", "."),
@@ -633,6 +737,7 @@ export function createAnalysis(ctx) {
       opening: lastOpening(tip())?.name ?? "",
       accuracy: reviewed ? { w: accuracy("w"), b: accuracy("b") } : undefined,
       summary,
+      evals: reviewed ? encodeEvals(tree.mainline()) : undefined,
       pgn: tree.toPgn(),
     };
     for (const k of Object.keys(entry)) if (entry[k] === undefined) delete entry[k];
@@ -665,8 +770,10 @@ export function createAnalysis(ctx) {
     const el = $("#game-report");
     if (!reviewed || !reportColor || drill) return (el.hidden = true);
     const line = tree.mainline();
-    const s = gameSummary(moveRecords(line), reportColor);
+    const s = gameSummary(moveRecords(line, gameClocks), reportColor);
     if (!s) return (el.hidden = true);
+    const pts = turningPoints(line, reportColor);
+    const toLook = mistakeNodes().length;
     el.hidden = false;
     const t = gameTakeaways(s);
     const res = pgnResult();
@@ -676,10 +783,6 @@ export function createAnalysis(ctx) {
       .filter((n) => n.move.color === reportColor && (n.tag === "blunder" || n.tag === "mistake"))
       .sort((a, b) => (b.drop ?? 0) - (a.drop ?? 0))
       .slice(0, 3);
-    const moveLabel = (n) => {
-      const [, t, , , , full] = n.parent.fen.split(" ");
-      return `${full}${t === "w" ? "." : "…"} ${n.move.san}`;
-    };
     el.innerHTML = `
       <div class="card-head"><strong>Game report</strong><span class="muted small">${outcome}${level != null && mode === "play" ? ` · level ${level}` : ""}</span></div>
       <div class="report-grid">
@@ -695,12 +798,17 @@ export function createAnalysis(ctx) {
         ${t.bad.map((x) => `<li class="bad">${x}</li>`).join("")}
         ${!t.good.length && !t.bad.length ? `<li>A steady game with no big swings.</li>` : ""}
       </ul>
+      ${pts.turn ? `<div class="where"><b>Where it went wrong</b>
+        ${pts.began ? `<button data-node="${pts.began.id}"><span class="muted small">Started to slip</span><span class="tag-${pts.began.tag ?? "inaccuracy"}">${moveLabel(pts.began)}</span></button>` : ""}
+        <button data-node="${pts.turn.id}"><span class="muted small">The game turned</span><span class="tag-${pts.turn.tag ?? "mistake"}">${moveLabel(pts.turn)}</span></button></div>` : ""}
+      ${toLook ? `<div class="row"><button class="btn primary" id="btn-guided">Guided review: your ${Math.min(GUIDED_FIRST, toLook)} worst move${Math.min(GUIDED_FIRST, toLook) === 1 ? "" : "s"}</button></div>` : ""}
       ${moments.length ? `<div class="muted small">Key moments — tap to look:</div><div class="moments">${moments
         .map((n) => `<button data-node="${n.id}"><span class="tag-${n.tag}">${moveLabel(n)}${n.tag === "blunder" ? "??" : "?"}</span> — best was ${uciToSan(n.parent.fen, n.parent.best)}</button>`)
         .join("")}</div>` : ""}
       <div class="row"><button class="btn small" id="btn-full-report">My full strength report</button></div>
       <p class="muted small">"Played like" is a rough estimate from how much each move lost.</p>`;
     $("#btn-full-report").onclick = () => ctx.switchMode("stats", { tab: "report" });
+    if ($("#btn-guided")) $("#btn-guided").onclick = startDrill;
     el.querySelectorAll("[data-node]").forEach((b) => (b.onclick = () => goTo(findNode(Number(b.dataset.node)))));
   }
 
@@ -752,7 +860,7 @@ export function createAnalysis(ctx) {
 
   function renderStatusText() {
     const el = $("#status");
-    if (drill) return (el.textContent = "Practising your mistakes");
+    if (drill) return (el.textContent = "Guided review: find the better move");
     const t = turnOf(current.fen);
     if (mode === "play") {
       if (resigned) return (el.textContent = `You resigned — ${colorName(resigned === "w" ? "b" : "w")} wins.`);
@@ -829,10 +937,14 @@ export function createAnalysis(ctx) {
     $("#btn-review").textContent = reviewed ? "Review again" : "Review this game";
     $("#review-box").hidden = !(reviewing || reviewed);
     $("#btn-mistakes").hidden = !reviewed || !!drill;
-    $("#btn-mistakes").textContent = `Practise my mistakes (${mistakeNodes().length})`;
+    const toLook = reviewed ? mistakeNodes().length : 0;
+    $("#btn-mistakes").hidden = !reviewed || !!drill || !toLook;
+    $("#btn-mistakes").textContent = `Guided review (${toLook} move${toLook === 1 ? "" : "s"} to look at)`;
     $("#variation-tools").hidden = tree.isMainline(current) || !!drill;
     $("#nav-back").disabled = $("#nav-start").disabled = !current.parent || !!drill;
     $("#nav-fwd").disabled = $("#nav-end").disabled = !current.children.length || !!drill;
+    $("#graph").toggleAttribute("hidden", !!drill);
+    $("#review-summary").hidden = !!drill;
     if (reviewing || reviewed) renderGraph();
     if (reviewed) renderSummary();
     renderVerdict();
@@ -886,6 +998,7 @@ export function createAnalysis(ctx) {
     else tree.loadPgn(text);
     gameId = id;
     reportColor = null;
+    gameClocks = null;
     mode = "analysis";
     board.setOrientation("w");
     current = tip();
@@ -1111,9 +1224,23 @@ export function createAnalysis(ctx) {
           loadPgnText(g.pgn, g.id);
           if (g.you) board.setOrientation(g.you);
           reportColor = g.you ?? null;
+          gameClocks = g.clocks ?? null;
           level = g.level ?? level;
-          // games vs the computer from before reviews were automatic
-          if (g.you && !g.summary && args.review !== false) setTimeout(() => active && !reviewing && !reviewed && runReview(), 300);
+          const line = tree.mainline();
+          if (g.evals && applyEvals(line, g.evals)) {
+            // reviewed before: the saved verdicts come straight back
+            classify(line);
+            reviewed = true;
+            refresh();
+            if (args.guided) setTimeout(() => active && startDrill(), 200);
+          } else if (g.you && args.review !== false) {
+            // not reviewed yet, or reviewed before verdicts were kept
+            setTimeout(async () => {
+              if (!active || reviewing || reviewed) return;
+              await runReview();
+              if (args.guided && reviewed && active) startDrill();
+            }, 300);
+          }
         }
       } else if (args.rival) {
         const r = rivalBot();

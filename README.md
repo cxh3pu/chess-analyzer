@@ -69,7 +69,7 @@ a relay. Set one up once with a free Cloudflare account — see [`turn-worker/RE
 | Get a report on your game | It's automatic: when a game against the computer ends it's reviewed and a **Game report** shows accuracy, a "played like" rating estimate, accuracy per phase (opening / middlegame / endgame), what went well, what didn't, and the key moments to look at |
 | Premove | While the computer thinks, move your piece anyway — it's highlighted blue and played the moment it's your turn (if still legal). Tap an empty square to cancel |
 | Get help while playing | Settings → *Engine help during play*. Off = engine hidden until the game ends; **Hint** still shows one move (it's counted) |
-| Practise your mistakes | After a review, **Practise my mistakes** puts you back before each mistake to find a better move |
+| Guided review | After a review, **Guided review** takes you through your worst moves first (blunders, then mistakes, then inaccuracies). You try to find the better move, then see the best move, the line that follows and what went wrong with yours. It starts with your three worst; keep going for the rest |
 | Try a different move | Click any move, play another on the board; it's kept as a side line |
 | Follow the engine's idea | Click an engine line to play its first move, **+ line** adds the whole line, or **Play best move** |
 | Play on, set up, import, export | The **⋯** menu: Play from here, Set up position, Import PGN/FEN, Export |
@@ -130,10 +130,13 @@ the top of the panel; Train remembers the last one you used.
 - **Overview** — puzzle rating (with change over the last week), estimated strength, average accuracy (and whether
   it's going up), wins/draws/losses, a puzzle-rating chart, a game-accuracy chart, 28 days of activity, and
   results per computer level.
-- **Strength report** — reads your last 50 reviewed games against the computer and your puzzle results: your
-  strengths, your weaknesses (weakest phase, blunders, hanging pieces, missed wins, missed mates, king safety,
-  converting won positions), puzzle themes you're good and bad at, and buttons that start the right practice.
-- **Games** — every saved game, filter by won / lost / drawn / imported / not reviewed; open, review or delete.
+- **Strength report** — reads your last 50 reviewed games (against the computer and imported) and your puzzle results:
+  your strengths, your weaknesses (weakest phase, blunders, hanging pieces, missed wins, missed mates, king safety,
+  converting won positions, mistakes made with under 30 seconds left), your results in the openings you play most,
+  puzzle themes you're good and bad at, and buttons that start the right practice.
+- **Games** — every saved game, filter by won / lost / drawn / imported / not reviewed. **Review** starts the guided
+  review of that game (the engine's verdicts are kept with the game, so it opens straight away); **Open** shows it on the
+  board. Games you've been through say "guided review done".
   **Import your online games** brings in your last 10 to 100 games from Lichess or Chess.com by username and reviews
   them, so the strength report, your Rival and Train → Mistakes learn from how you really play. Your username goes
   to the site you pick (Lichess is run from France, Chess.com from the USA), the same as visiting it. Switch on

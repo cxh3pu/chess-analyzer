@@ -21,13 +21,15 @@ export function gameRow(g, { remove = false } = {}) {
     g.level != null ? `level ${g.level}` : "",
     g.site ? { lichess: "Lichess", chesscom: "Chess.com" }[g.site] : "",
     g.summary ? `${g.summary.acc}% accuracy` : g.you ? "not reviewed" : "",
+    g.guided ? "guided review done" : "",
     g.opening,
   ].filter(Boolean);
   return `<div class="game-row" data-id="${g.id}">
     <span class="result ${o}">${label}</span>
     <span class="g-main"><b>${escapeHtml(g.white)}</b> vs <b>${escapeHtml(g.black)}</b>
       <span class="muted small">${bits.map(escapeHtml).join(" · ")}</span></span>
-    <button class="btn small" data-act="open">${g.you && !g.summary ? "Review" : "Open"}</button>
+    ${g.you ? `<button class="btn small${g.guided ? "" : " primary"}" data-act="guided" title="Your worst moves first: find the better move">Review</button>` : ""}
+    <button class="btn small" data-act="open">Open</button>
     ${remove ? `<button class="btn small" data-act="delete" title="Delete" aria-label="Delete">✕</button>` : ""}
   </div>`;
 }
@@ -137,6 +139,7 @@ export function createHome(ctx, analysis) {
   $("#home-recent").addEventListener("click", (e) => {
     const id = e.target.closest(".game-row")?.dataset.id;
     if (id && e.target.closest("[data-act=open]")) ctx.switchMode("analysis", { gameId: id });
+    if (id && e.target.closest("[data-act=guided]")) ctx.switchMode("analysis", { gameId: id, guided: true });
   });
 
   return {
