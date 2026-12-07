@@ -5,6 +5,7 @@
 // A left click anywhere clears your drawings.
 
 import { pieceHtml } from "./pieces.js";
+import { GRADES } from "./judge.js";
 
 const FILES = "abcdefgh";
 
@@ -29,9 +30,13 @@ export class Board {
     this.rdrag = null;
     this.animate = true;
     this.lastWasDrag = false;
+    this.badge = null; // { square, tag } move-quality badge
+    this.premove = null; // { from, to } queued move
+    this.showBadges = true;
 
     el.classList.add("board");
-    el.innerHTML = `<div class="squares"></div><svg class="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg>`;
+    el.innerHTML = `<div class="squares"></div><svg class="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg><div class="badges" aria-live="polite"></div>`;
+    this.badgesEl = el.querySelector(".badges");
     this.squaresEl = el.querySelector(".squares");
     this.arrowsEl = el.querySelector(".arrows");
     this.squareEls = new Map();
@@ -52,6 +57,7 @@ export class Board {
     this.orientation = color;
     this.#layout();
     this.render();
+    if (this.badge) this.setBadge(this.badge.square, this.badge.tag, { animate: false });
   }
 
   flip() {
@@ -80,6 +86,8 @@ export class Board {
     this.check = check;
     this.selected = null;
     this.drawings = [];
+    this.badge = null;
+    this.badgesEl.innerHTML = "";
     this.render();
     if (animate && this.animate && lastMove && !this.lastWasDrag) this.#slide(lastMove.from, lastMove.to);
     this.lastWasDrag = false;
@@ -93,6 +101,44 @@ export class Board {
   /** marks: { square: "hint" | "good" | "bad" | "target" } */
   setMarks(marks = {}) {
     this.marks = new Map(Object.entries(marks));
+    this.render();
+  }
+
+  /**
+   * Puts a move-quality badge (brilliant, best, blunder…) on a square.
+   * animate: pop it in, with an extra burst for brilliant/great and a jolt for blunders.
+   */
+  setBadge(square, tag, { animate = true } = {}) {
+    this.badge = square && tag && GRADES[tag] ? { square, tag } : null;
+    this.badgesEl.innerHTML = "";
+    this.render();
+    if (!this.badge || !this.showBadges) return;
+    const g = GRADES[tag];
+    let [x, y] = this.#center(square);
+    const el = document.createElement("span");
+    el.className = `mv-badge b-${tag}${animate ? " pop" : ""}`;
+    el.style.cssText = `left:calc(${(x + 0.5) * 12.5}% - 5.4%);top:calc(${(y - 0.5) * 12.5}% + 0.4%);--c:${g.color}`;
+    el.textContent = g.sym;
+    el.title = g.label;
+    this.badgesEl.appendChild(el);
+    if (!animate) return;
+    if (tag === "brilliant" || tag === "great") {
+      const burst = document.createElement("span");
+      burst.className = `mv-burst b-${tag}`;
+      burst.style.cssText = `left:${(x - 0.5) * 12.5}%;top:${(y - 0.5) * 12.5}%;--c:${g.color}`;
+      burst.innerHTML = "<i></i>".repeat(8);
+      this.badgesEl.appendChild(burst);
+      setTimeout(() => burst.remove(), 1100);
+    }
+    const sqEl = this.squareEls.get(square);
+    sqEl?.classList.remove("flash");
+    void sqEl?.offsetWidth;
+    sqEl?.classList.add("flash");
+  }
+
+  /** premove: { from, to } or null — shown as a highlight until it's played or cancelled. */
+  setPremove(premove) {
+    this.premove = premove;
     this.render();
   }
 
@@ -143,6 +189,10 @@ export class Board {
     for (const [name, el] of this.squareEls) {
       const piece = this.pieces.get(name);
       el.classList.toggle("last", !!this.lastMove && (this.lastMove.from === name || this.lastMove.to === name));
+      el.classList.toggle("premove", !!this.premove && (this.premove.from === name || this.premove.to === name));
+      const tint = this.showBadges && this.badge?.square === name ? this.badge.tag : null;
+      el.dataset.tint = tint ?? "";
+      if (tint) el.style.setProperty("--tint", GRADES[tint].color);
       el.classList.toggle("selected", this.selected === name);
       el.classList.toggle("in-check", this.check === name);
       el.classList.toggle("dest", dests.includes(name));

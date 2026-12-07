@@ -16,6 +16,7 @@ import { createEndgames } from "./endgames.js";
 import { createCoords } from "./coords.js";
 import { createHome } from "./home.js";
 import { createStats } from "./stats.js";
+import { createCoach } from "./coach.js";
 
 // Every colour you can fine-tune, grouped by where it comes from
 const COLOR_GROUPS = {
@@ -58,6 +59,7 @@ function applyLook() {
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", c.page);
   renderSoundBtn();
   board.animate = s.animate;
+  board.showBadges = s.showBadges;
   sound.enabled = s.sound;
   setPieceSet(s.pieces);
   board.render();
@@ -79,7 +81,7 @@ const modes = {};
 let activeName = null;
 const TRAIN = ["openings", "endgames", "coords"];
 // which top-bar button lights up for each page
-const NAV_OF = { editor: "analysis", openings: "train", endgames: "train", coords: "train" };
+const NAV_OF = { editor: "analysis", coach: "analysis", openings: "train", endgames: "train", coords: "train" };
 
 ctx.switchMode = (name, args) => {
   if (name === "train") name = load("lastTrain", "openings");
@@ -109,7 +111,9 @@ modes.puzzles = createPuzzles(ctx);
 modes.openings = createOpenings(ctx);
 modes.endgames = createEndgames(ctx);
 modes.coords = createCoords(ctx);
+modes.coach = createCoach(ctx);
 modes.home = createHome(ctx, modes.analysis);
+ctx.currentFen = () => modes.analysis.currentFen();
 modes.stats = createStats(ctx);
 modes.settings = page(() => fillForm());
 

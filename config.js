@@ -123,4 +123,10 @@ export const DEFAULTS = {
   puzzleAutoNext: true,     // go to the next puzzle by itself after you solve one
   puzzleDelay: 1200,        // how long to wait first, in milliseconds
   showRatingToast: true,    // pop up "+12" style rating changes
+
+  // Coach and move grades
+  showBadges: true,         // brilliant / best / blunder badges on the board
+  premoves: true,           // queue your next move while the computer is thinking
+  coachDepth: 14,           // how deep the coach checks each move (10–20)
+  scenarioMs: 900,          // how fast "show what happens" plays the moves
 };

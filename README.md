@@ -24,6 +24,7 @@ puzzles or training, and see your latest numbers and games.
 |---|---|
 | Play the computer | **Quick game**, or **⋯ → New game** for strength 0–20, colour and a clock |
 | Get a report on your game | It's automatic: when a game against the computer ends it's reviewed and a **Game report** shows accuracy, a "played like" rating estimate, accuracy per phase (opening / middlegame / endgame), what went well, what didn't, and the key moments to look at |
+| Premove | While the computer thinks, move your piece anyway — it's highlighted blue and played the moment it's your turn (if still legal). Tap an empty square to cancel |
 | Get help while playing | Settings → *Engine help during play*. Off = engine hidden until the game ends; **Hint** still shows one move (it's counted) |
 | Practise your mistakes | After a review, **Practise my mistakes** puts you back before each mistake to find a better move |
 | Try a different move | Click any move, play another on the board; it's kept as a side line |
@@ -32,6 +33,26 @@ puzzles or training, and see your latest numbers and games.
 | Make notes / draw | Type under the moves (notes go into the PGN); right-click to circle, right-drag for arrows |
 
 Keys: ← → step through moves, Home / End jump to start / end, F flips the board.
+
+### Coach game and Best-move challenge
+Open them from **Home → Learn by playing** or **Play → ⋯**.
+
+- **Move grades** — every move you make gets a badge on the board with a small animation: **!! Brilliant**
+  (a sacrifice that works), **! Great** (the only good move), **★ Best**, **👍 Excellent**, **✓ Good**, **📖 Book**,
+  **?! Inaccuracy**, **? Mistake**, **?? Blunder**. Badges also show when you step through a reviewed game.
+- **Coach game** — play the computer at any level. When a move is bad (you choose: inaccuracies, mistakes or only
+  blunders) the game stops and explains why in plain words — the piece left hanging, the material you'd lose, the
+  mate you allow or miss. Then:
+  - **Show what happens** plays the engine's punishment move by move (◀ ▶ to step, arrow keys work too).
+  - **Show the better move** plays out how it could have gone.
+  - **Play it out myself** lets you play on after your move against full-strength Stockfish, to feel the
+    consequences for real; **Play on after the best move** does the same from the better position.
+  - **Try another move** goes back and lets you try again; every move you tried stays in **Scenarios here**.
+  - **Keep my move** carries on with the game.
+- **Best-move challenge** — play only the engine's best move against a full-strength opponent, from the start, a
+  random opening, or your Play board position. Your streak and record are tracked. Miss and you get **How my move
+  unfolds** next to **How it could have been**, then continue with the best move or restart. *Strict* mode counts
+  only the engine's number-one move; otherwise moves that are just as good count too.
 
 ### Puzzles
 About 3,700 real puzzles (ratings 500–2900) from the Lichess puzzle database, with a puzzle rating that moves
@@ -83,6 +104,7 @@ pop-ups. Plus computer strength, think time, clock, engine depth, and all the lo
 | `js/analysis.js` | Play & analyse: computer games, clock, review, mistake practice |
 | `js/puzzles.js`, `js/openings.js`, `js/endgames.js`, `js/coords.js` | The trainers |
 | `js/home.js`, `js/stats.js` | Home page; Stats (overview, strength report, games, data) |
+| `js/judge.js`, `js/coach.js` | Move grades and explanations; Coach game and Best-move challenge |
 | `js/report.js` | Game report and strength report: accuracy, phases, mistake types, rating estimate |
 | `js/library.js`, `js/store.js` | Saving games and progress in the browser |
 | `js/editor.js` | Set up position |

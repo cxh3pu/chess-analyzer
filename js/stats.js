@@ -80,6 +80,8 @@ export function createStats(ctx) {
       [`${egDone}/${ENDGAMES.length}`, "Endgames mastered"],
       [`${p.mistakes.fixed}`, "Own mistakes fixed in practice"],
       [`${Math.max(p.coords.best.w, p.coords.best.b)}`, "Best coordinates score"],
+      [`${p.challenge.best}`, `Best-move challenge record · ${p.challenge.runs} runs`],
+      [p.coach.moves ? `${Math.round((p.coach.good / p.coach.moves) * 100)}%` : "–", `Good moves in coach games${p.coach.brilliant ? ` · ${p.coach.brilliant} brilliant` : ""}`],
     ];
     $("#st-kpis").innerHTML = kpis.map(([v, label, d = ""]) => `<div class="kpi"><b>${v}${d}</b><span>${label}</span></div>`).join("");
 

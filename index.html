@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1f1d1a">
   <title>Chess Analyzer</title>
-  <link rel="stylesheet" href="styles.css?v=352cb120">
+  <link rel="stylesheet" href="styles.css?v=bcb8c198">
   <!-- stamp:start (written by stamp.py — don't edit by hand) -->
-  <script type="importmap">{"imports": {"./config.js": "./config.js?v=76500003", "./vendor/chess.js": "./vendor/chess.js?v=802443be", "./js/analysis.js": "./js/analysis.js?v=b1c2b7e9", "./js/app.js": "./js/app.js?v=8641bf9d", "./js/board.js": "./js/board.js?v=9fe6202f", "./js/coords.js": "./js/coords.js?v=08e2c13e", "./js/editor.js": "./js/editor.js?v=8660f735", "./js/endgames.js": "./js/endgames.js?v=0d1ed9b7", "./js/engine.js": "./js/engine.js?v=2a89c864", "./js/home.js": "./js/home.js?v=7641d282", "./js/library.js": "./js/library.js?v=7038de05", "./js/openings.js": "./js/openings.js?v=d240a8e2", "./js/piece-classic.js": "./js/piece-classic.js?v=726fb62a", "./js/pieces.js": "./js/pieces.js?v=1ed80629", "./js/puzzles.js": "./js/puzzles.js?v=c9f063ba", "./js/report.js": "./js/report.js?v=760a142f", "./js/sound.js": "./js/sound.js?v=e003c379", "./js/stats.js": "./js/stats.js?v=eefe3f92", "./js/store.js": "./js/store.js?v=c73f29a5", "./js/tree.js": "./js/tree.js?v=9038de35", "./js/util.js": "./js/util.js?v=2049e950"}}</script>
+  <script type="importmap">{"imports": {"./config.js": "./config.js?v=f96799a3", "./vendor/chess.js": "./vendor/chess.js?v=802443be", "./js/analysis.js": "./js/analysis.js?v=9e56f127", "./js/app.js": "./js/app.js?v=2596eb87", "./js/board.js": "./js/board.js?v=d3b11748", "./js/coach.js": "./js/coach.js?v=a2611fcb", "./js/coords.js": "./js/coords.js?v=08e2c13e", "./js/editor.js": "./js/editor.js?v=8660f735", "./js/endgames.js": "./js/endgames.js?v=0d1ed9b7", "./js/engine.js": "./js/engine.js?v=2a89c864", "./js/home.js": "./js/home.js?v=fe205e53", "./js/judge.js": "./js/judge.js?v=0ff7ef8a", "./js/library.js": "./js/library.js?v=e3923676", "./js/openings.js": "./js/openings.js?v=d240a8e2", "./js/piece-classic.js": "./js/piece-classic.js?v=726fb62a", "./js/pieces.js": "./js/pieces.js?v=1ed80629", "./js/puzzles.js": "./js/puzzles.js?v=c9f063ba", "./js/report.js": "./js/report.js?v=9f521131", "./js/sound.js": "./js/sound.js?v=c890aa06", "./js/stats.js": "./js/stats.js?v=15e35e58", "./js/store.js": "./js/store.js?v=c73f29a5", "./js/tree.js": "./js/tree.js?v=9038de35", "./js/util.js": "./js/util.js?v=2049e950"}}</script>
   <!-- stamp:end -->
 </head>
 <body data-mode="home">
@@ -85,6 +85,12 @@
           <button class="btn" data-go="stats">See full report</button>
         </article>
         <article class="home-card">
+          <h3>Learn by playing</h3>
+          <p class="muted small">A coach grades every move — brilliant to blunder — and shows you why a move fails by playing it out.</p>
+          <div class="kpis"><div><b id="home-co-good">–</b><span>good moves</span></div><div><b id="home-ch-rec">0</b><span>best-move record</span></div><div><b id="home-co-games">0</b><span>coach games</span></div></div>
+          <div class="row"><button class="btn primary" data-go="coach" data-tab="coach">Coach game</button><button class="btn" data-go="coach" data-tab="challenge">Best-move challenge</button></div>
+        </article>
+        <article class="home-card">
           <h3>Train</h3>
           <div class="train-links">
             <button class="link-card" data-go="openings"><b>Openings</b><span class="muted small">Learn your lines</span></button>
@@ -112,6 +118,8 @@
             <button id="btn-export">Export or save…</button>
             <button id="btn-editor">Set up a position</button>
             <button id="btn-play-here">Play the computer from here</button>
+            <button data-go="coach" data-tab="coach">Coach game (explains every move)</button>
+            <button data-go="coach" data-tab="challenge">Best-move challenge</button>
           </div>
         </details>
       </div>
@@ -246,6 +254,46 @@
     </aside>
 
     <!-- ============================================================ TRAIN: sub-navigation is repeated in each panel -->
+    <aside class="panel" data-panel="coach" hidden>
+      <div class="segmented" id="co-tabs" role="tablist"><button data-co="coach" class="on">Coach game</button><button data-co="challenge">Best-move challenge</button></div>
+
+      <article class="card" id="co-setup">
+        <div data-co-only="coach">
+          <h3>Coach game</h3>
+          <p class="muted small">Play the computer. Every move gets a grade. When a move is bad the game stops and shows you why: watch what happens next, play it out yourself, see the better move, or try again.</p>
+        </div>
+        <div data-co-only="challenge" hidden>
+          <h3>Best-move challenge</h3>
+          <p class="muted small">Play only the engine's best move, move after move, against a full-strength opponent. Miss and you see how your move unfolds compared with how it could have gone.</p>
+          <div class="streak"><div><b id="co-rec">0</b><span class="muted small">record streak</span></div><div><b id="co-runs">0</b><span class="muted small">runs</span></div><div><b id="co-total">0</b><span class="muted small">best moves found</span></div></div>
+        </div>
+        <div class="two-col">
+          <label class="stack">You play <select id="co-color"><option value="w">White</option><option value="b">Black</option><option value="random">Random</option></select></label>
+          <label class="stack" data-co-only="challenge" hidden>Start from
+            <select id="co-start"><option value="start">The normal start</option><option value="opening">A random opening</option><option value="current">The Play board position</option></select></label>
+          <label class="stack" data-co-only="coach">Stop and explain
+            <select id="co-pause"><option value="inaccuracy">Inaccuracies and worse</option><option value="mistake">Mistakes and blunders</option><option value="blunder">Blunders only</option></select></label>
+        </div>
+        <label class="stack" data-co-only="coach"><span>Opponent strength: <b id="co-level-out">6</b> / 20</span><input type="range" id="co-level" min="0" max="20"></label>
+        <label class="switch-row" data-co-only="challenge" hidden><span>Strict: only the engine's number-one move counts</span><span class="switch"><input type="checkbox" id="co-strict"><span class="track"></span></span></label>
+        <button class="btn primary" id="co-go">Start</button>
+      </article>
+
+      <div id="co-play" hidden>
+        <div class="streak card" id="co-streak" data-co-only="challenge" hidden><div><b id="co-cur">0</b><span class="muted small">streak</span></div><div><b id="co-rec2">0</b><span class="muted small">record</span></div><div><b id="co-found">0</b><span class="muted small">this run</span></div></div>
+        <div id="co-status" class="status">Your move</div>
+        <div id="co-scenario" class="scenario-banner" hidden></div>
+        <article class="card verdict-card" id="co-verdict" hidden></article>
+        <article class="card" id="co-tries" hidden></article>
+        <div class="row" id="co-bar">
+          <button class="btn" id="co-hint">Hint</button>
+          <button class="btn" id="co-analyse">Analyse this game</button>
+          <button class="btn" id="co-new">New</button>
+        </div>
+        <article class="card"><div class="card-head"><strong>Moves</strong><span class="muted small" id="co-score"></span></div><div id="co-moves" class="moves"></div></article>
+      </div>
+    </aside>
+
     <aside class="panel" data-panel="openings" hidden>
       <div class="segmented" role="tablist"><button data-go="openings" class="on">Openings</button><button data-go="endgames">Endgames</button><button data-go="coords">Coordinates</button></div>
       <div id="op-status" class="status">Pick an opening to practise</div>
@@ -413,6 +461,13 @@
             <label class="stack"><span>Best lines shown: <b data-out="lines"></b></span><input type="range" name="lines" min="1" max="5"></label>
             <label class="stack"><span>Review depth: <b data-out="reviewDepth"></b> <span class="muted small">(lower = faster reviews)</span></span><input type="range" name="reviewDepth" min="8" max="22"></label>
           </article>
+          <article class="card">
+            <h3>Coach &amp; move grades</h3>
+            <label class="switch-row"><span>Move grade badges (brilliant, blunder…) with animations</span><span class="switch"><input type="checkbox" name="showBadges"><span class="track"></span></span></label>
+            <label class="switch-row"><span>Premoves (queue your move while the computer thinks)</span><span class="switch"><input type="checkbox" name="premoves"><span class="track"></span></span></label>
+            <label class="stack"><span>Coach depth: <b data-out="coachDepth"></b> <span class="muted small">(higher = better judgement, slower)</span></span><input type="range" name="coachDepth" min="10" max="20"></label>
+            <label class="stack"><span>Scenario speed: <b data-out="scenarioMs"></b> ms per move</span><input type="range" name="scenarioMs" min="300" max="2500" step="100"></label>
+          </article>
         </div>
 
         <article class="card">
@@ -518,6 +573,6 @@
       document.body.appendChild(d);
     }, true);
   </script>
-  <script type="module" src="js/app.js?v=8641bf9d"></script>
+  <script type="module" src="js/app.js?v=2596eb87"></script>
 </body>
 </html>

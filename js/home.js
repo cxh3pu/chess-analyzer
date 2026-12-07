@@ -41,6 +41,9 @@ export function createHome(ctx, analysis) {
     $("#home-pz-rating").textContent = pz.rating;
     $("#home-pz-today").textContent = pz.history.filter((h) => h.at && new Date(h.at).toDateString() === today()).length;
     $("#home-pz-streak").textContent = pz.streak;
+    $("#home-co-good").textContent = p.coach.moves ? `${Math.round((p.coach.good / p.coach.moves) * 100)}%` : "–";
+    $("#home-ch-rec").textContent = p.challenge.best;
+    $("#home-co-games").textContent = p.coach.games;
 
     const vsCpu = games.filter((g) => g.you);
     $("#home-games").textContent = vsCpu.length;

@@ -34,6 +34,15 @@ const SOUNDS = {
     tone(1320, 0.18, 0.18, { gain: 0.13 });
   },
   bad: () => tone(200, 0, 0.25, { type: "sawtooth", gain: 0.08, slide: 0.7 }),
+  brilliant: () => [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(f, i * 0.06, 0.22, { gain: 0.12 })),
+  great: () => {
+    tone(740, 0, 0.12, { gain: 0.14 });
+    tone(1110, 0.1, 0.2, { gain: 0.13 });
+  },
+  blunder: () => {
+    tone(330, 0, 0.18, { type: "sawtooth", gain: 0.07, slide: 0.8 });
+    tone(220, 0.16, 0.35, { type: "sawtooth", gain: 0.08, slide: 0.6 });
+  },
   end: () => {
     tone(523, 0, 0.15, { gain: 0.15 });
     tone(659, 0.15, 0.15, { gain: 0.15 });

@@ -5,6 +5,7 @@ import { Chess, validateFen } from "../vendor/chess.js";
 import { GameTree } from "./tree.js";
 import { saveGame, getGame, updateProgress } from "./library.js";
 import { moveRecords, gameSummary, gameTakeaways, PHASES, PHASE_NAME } from "./report.js";
+import { gradeMove, GRADES, BAD } from "./judge.js";
 import { play, playMove } from "./sound.js";
 import {
   $, colorName, turnOf, uciToMove, moveToUci, checkSquare, winPct, formatEval, pvToSan, uciToSan,
@@ -35,6 +36,7 @@ export function createAnalysis(ctx) {
   let savedOnEnd = false;
   let drill = null; // practise-my-mistakes state
   let active = false;
+  let premove = null; // { from, to } your move queued while the computer thinks
   const cache = new Map(); // fen → { lines, best, depth, legal }
 
   // clock
@@ -83,12 +85,56 @@ export function createAnalysis(ctx) {
   function dests(square) {
     if (isPromoOpen()) return [];
     if (drill) return drill.locked ? [] : legalDests(drill.fen, square);
-    if (computerToMoveAt(current)) return [];
+    if (computerToMoveAt(current)) return canPremove() ? premoveDests(square) : [];
     return legalDests(current.fen, square);
+  }
+
+  const canPremove = () => settings().premoves && mode === "play" && current === tip() && gameInProgress();
+
+  /** Squares your piece could go to once it's your turn (as if it were your move now). */
+  function premoveDests(square) {
+    const parts = current.fen.split(" ");
+    if (parts[1] === playerColor) return [];
+    parts[1] = playerColor;
+    parts[3] = "-";
+    try {
+      const c = new Chess(parts.join(" "), { skipValidation: true });
+      if (c.get(square)?.color !== playerColor) return [];
+      return c.moves({ square, verbose: true }).map((m) => m.to);
+    } catch {
+      return [];
+    }
+  }
+
+  function setPremove(pm) {
+    premove = pm;
+    board.setPremove(pm);
+  }
+
+  /** Called after the computer moves: plays your queued move if it's still legal. */
+  function playPremove() {
+    const pm = premove;
+    setPremove(null);
+    if (!pm || !gameInProgress() || current !== tip() || turnOf(current.fen) !== playerColor) return false;
+    const c = new Chess(current.fen);
+    const options = c.moves({ square: pm.from, verbose: true }).filter((m) => m.to === pm.to);
+    if (!options.length) {
+      toast("Premove cancelled — it isn't legal any more");
+      return false;
+    }
+    const node = tree.play(current, { from: pm.from, to: pm.to, promotion: options[0].promotion ? "q" : undefined });
+    if (!node) return false;
+    clockMoved(node.move.color);
+    goTo(node, true);
+    return true;
   }
 
   async function onMove(from, to) {
     if (drill) return drillMove(from, to);
+    if (computerToMoveAt(current)) {
+      if (canPremove()) setPremove({ from, to });
+      return;
+    }
     const move = await resolveMove(current.fen, from, to);
     if (!move) return refresh();
     const wasTip = current === tip();
@@ -128,6 +174,7 @@ export function createAnalysis(ctx) {
     clockMoved(child.move.color);
     if (wasHere) current = child;
     refresh(wasHere);
+    if (premove) setTimeout(() => active && playPremove(), wasHere && settings().animate ? 200 : 0);
   }
 
   // ---------------------------------------------------------------- clock
@@ -359,13 +406,21 @@ export function createAnalysis(ctx) {
   }
 
   function classify(line) {
-    for (const node of line.slice(1)) {
+    for (const [i, node] of line.slice(1).entries()) {
       const before = winPct(node.parent.eval);
       const after = winPct(node.eval);
-      const drop = Math.max(0, node.move.color === "w" ? before - after : after - before);
-      node.drop = drop;
+      node.drop = Math.max(0, node.move.color === "w" ? before - after : after - before);
+      const beforeLine = node.parent.eval && { ...node.parent.eval, pv: node.parent.eval.pv ?? (node.parent.best ? [node.parent.best] : []) };
+      const g = gradeMove({
+        fen: node.parent.fen,
+        uci: node.uci,
+        before: beforeLine ? [beforeLine] : [],
+        after: node.eval,
+        book: i < 30 && !!openingAt(node.fen),
+      });
+      // keep the review's own thresholds for the report numbers
       node.tag =
-        node.uci === node.parent.best ? "best" : drop >= 30 ? "blunder" : drop >= 20 ? "mistake" : drop >= 10 ? "inaccuracy" : null;
+        node.drop >= 30 ? "blunder" : node.drop >= 20 ? "mistake" : node.drop >= 10 ? "inaccuracy" : node.uci === node.parent.best && g.tag === "excellent" ? "best" : g.tag;
     }
   }
 
@@ -420,10 +475,15 @@ export function createAnalysis(ctx) {
     const el = $("#move-verdict");
     const n = current;
     if (!reviewed || !n.move || !tree.isMainline(n) || !n.parent.best) return (el.innerHTML = "");
-    const words = { best: "the best move", inaccuracy: "an inaccuracy", mistake: "a mistake", blunder: "a blunder" };
+    const words = {
+      brilliant: "brilliant", great: "a great move", best: "the best move", excellent: "excellent", good: "good",
+      book: "a book move", inaccuracy: "an inaccuracy", mistake: "a mistake", blunder: "a blunder",
+    };
     const bestSan = uciToSan(n.parent.fen, n.parent.best);
-    if (n.tag === "best") return (el.innerHTML = `<span class="tag-best">${n.move.san} is ${words.best}.</span>`);
-    const what = n.tag ? `<span class="tag-${n.tag}">${n.move.san} is ${words[n.tag]}.</span>` : `${n.move.san} is fine.`;
+    const g = GRADES[n.tag];
+    if (g?.good && (n.tag !== "excellent" && n.tag !== "good" || n.uci === n.parent.best))
+      return (el.innerHTML = `<span class="grade" style="--c:${g.color}"><i>${g.sym}</i>${n.move.san} is ${words[n.tag]}.</span>`);
+    const what = g ? `<span class="grade" style="--c:${g.color}"><i>${g.sym}</i>${n.move.san} is ${words[n.tag]}.</span>` : `${n.move.san} is fine.`;
     el.innerHTML = `${what} Best was <b>${bestSan}</b>. <button class="btn small" id="btn-try-best">Try it</button>`;
     $("#btn-try-best").onclick = () => goTo(tree.play(n.parent, uciToMove(n.parent.best)), true);
   }
@@ -647,6 +707,8 @@ export function createAnalysis(ctx) {
     });
     if (animate && current.move) playMove(current.move, chess.inCheck());
     board.setArrows([]);
+    if (reviewed && current.move && current.tag && tree.isMainline(current)) board.setBadge(current.move.to, current.tag, { animate: true });
+    if (premove && !canPremove()) setPremove(null);
     if (mode === "play" && !gameInProgress()) onGameEnd();
     renderStatus();
     renderMoves();
@@ -681,12 +743,12 @@ export function createAnalysis(ctx) {
 
   function renderMoves() {
     const el = $("#moves");
-    const nag = { inaccuracy: "?!", mistake: "?", blunder: "??" };
+    const nag = { inaccuracy: "?!", mistake: "?", blunder: "??", brilliant: "!!", great: "!" };
     const mv = (node, force) => {
       const [, t, , , , full] = node.parent.fen.split(" ");
       const num = t === "w" ? `<span class="num">${full}.</span>` : force ? `<span class="num">${full}…</span>` : "";
       const cls = ["mv", node === current ? "current" : "", node.tag ? `tag-${node.tag}` : ""].join(" ");
-      const mark = nag[node.tag] ? `<span class="nag">${nag[node.tag]}</span>` : "";
+      const mark = nag[node.tag] ? `<span class="nag${node.tag === "brilliant" || node.tag === "great" ? " good" : ""}">${nag[node.tag]}</span>` : "";
       const note = node.comment ? `<span class="note" title="${escapeHtml(node.comment)}">✎</span>` : "";
       return `${num}<span class="${cls}" data-id="${node.id}">${node.move.san}${mark}${note}</span> `;
     };
@@ -992,6 +1054,7 @@ export function createAnalysis(ctx) {
 
   return {
     inProgress: () => gameInProgress(),
+    currentFen: () => current.fen,
     quickGame,
     openNewGameDialog: () => $("#btn-new").click(),
     dests,
@@ -1029,8 +1092,13 @@ export function createAnalysis(ctx) {
       }
       refresh();
     },
+    onSquare(sq) {
+      // tap an empty square or an opponent's piece to cancel a premove
+      if (premove && !board.selected && new Chess(current.fen).get(sq)?.color !== playerColor) setPremove(null);
+    },
     exit() {
       active = false;
+      setPremove(null);
       engine.stop();
       if (thinking) {
         thinkToken++;

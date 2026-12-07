@@ -37,6 +37,8 @@ const DEFAULT_PROGRESS = {
   openings: { favourites: [], drills: {} }, // drills: key → { done: n, clean: n }
   coords: { best: { w: 0, b: 0 }, runs: 0 },
   mistakes: { fixed: 0 },
+  coach: { games: 0, moves: 0, good: 0, bad: 0, brilliant: 0, scenarios: 0 },
+  challenge: { best: 0, runs: 0, total: 0, history: [] }, // history: [{ streak, at }]
 };
 
 export function getProgress() {
