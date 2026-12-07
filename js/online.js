@@ -167,7 +167,7 @@ export function createOnline(ctx) {
     const date = new Date().toISOString().slice(0, 10).replaceAll("-", ".");
     const white = myColor === "w" ? myName() : oppName;
     const black = myColor === "b" ? myName() : oppName;
-    for (const [k, v] of Object.entries({ Event: "Online game", Site: "Chess Analyzer", Date: date, White: white, Black: black, Result: result.result }))
+    for (const [k, v] of Object.entries({ Event: "Online game", Site: "Atlas Chess Analyzer", Date: date, White: white, Black: black, Result: result.result }))
       c.setHeader(k, v);
     if (tc !== "none") c.setHeader("TimeControl", tc);
     lastGameId = saveGame({ date, white, black, result: result.result, you: myColor, online: true, moves: moves.length, opening: "", pgn: c.pgn() });

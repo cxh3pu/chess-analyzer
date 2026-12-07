@@ -11,6 +11,7 @@ import { getProgress, updateProgress, listGames } from "./library.js";
 import { strengthReport } from "./report.js";
 import { play } from "./sound.js";
 import { $, uciToMove, moveToUci, checkSquare, resolveMove, isPromoOpen, toast, escapeHtml, colorName } from "./util.js";
+import { botFace } from "./faces.js";
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const TEST_ITEMS = 12;
@@ -376,6 +377,7 @@ export function createRival(ctx) {
     },
     enter() {
       active = true;
+      $("#rv-face").innerHTML = botFace("rival", "Your Rival");
       render();
       if (test) {
         test.locked = false;

@@ -243,7 +243,7 @@ async function install() {
   const { outcome } = await installPrompt.userChoice;
   installPrompt = null;
   renderInstall();
-  if (outcome === "accepted") toast("Installing. Look for Chess on your home screen.");
+  if (outcome === "accepted") toast("Installing. Look for Atlas Chess on your home screen.");
 }
 addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();

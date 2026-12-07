@@ -384,7 +384,7 @@ export function createStats(ctx) {
     download(`my-games-${new Date().toISOString().slice(0, 10)}.pgn`, games.map((g) => g.pgn).join("\n\n"), "application/x-chess-pgn");
   };
   $("#pr-backup").onclick = () =>
-    download(`chess-analyzer-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(exportAll(), null, 1), "application/json");
+    download(`atlas-chess-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(exportAll(), null, 1), "application/json");
   $("#pr-restore").onchange = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -394,7 +394,7 @@ export function createStats(ctx) {
       importAll(data);
       location.reload();
     } catch {
-      toast("That file isn't a Chess Analyzer backup.");
+      toast("That file isn't an Atlas Chess Analyzer backup.");
     }
     e.target.value = "";
   };

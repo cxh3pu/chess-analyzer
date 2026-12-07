@@ -5,15 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0f1720">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Chess">
+  <meta name="apple-mobile-web-app-title" content="Atlas Chess">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <title>Chess Analyzer</title>
+  <title>Atlas Chess Analyzer</title>
+  <meta name="description" content="Atlas Chess Analyzer: play bots and friends, review your games with Stockfish, and train with puzzles, openings and endgames. Free, and it works offline.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=e4b3bf9f">
+  <link rel="stylesheet" href="styles.css?v=a712118a">
   <!-- stamp:start (written by stamp.py — don't edit by hand) -->
-  <script type="importmap">{"imports": {"./config.js": "./config.js?v=4b7c0e9f", "./vendor/chess.js": "./vendor/chess.js?v=802443be", "./js/analysis.js": "./js/analysis.js?v=05d7b0bd", "./js/app.js": "./js/app.js?v=bcd563ae", "./js/bank.js": "./js/bank.js?v=8c97c3d0", "./js/board.js": "./js/board.js?v=2f5abc2b", "./js/bots.js": "./js/bots.js?v=2e9d70b6", "./js/coach.js": "./js/coach.js?v=1f2c5a4b", "./js/coords.js": "./js/coords.js?v=7ac4ef6d", "./js/editor.js": "./js/editor.js?v=8660f735", "./js/endgames.js": "./js/endgames.js?v=0d1ed9b7", "./js/engine.js": "./js/engine.js?v=6d510a86", "./js/home.js": "./js/home.js?v=1fcd3112", "./js/import.js": "./js/import.js?v=1beb4c31", "./js/judge.js": "./js/judge.js?v=66c83e21", "./js/library.js": "./js/library.js?v=9f9b107a", "./js/net.js": "./js/net.js?v=e8a35ab5", "./js/online.js": "./js/online.js?v=baedbef2", "./js/openings.js": "./js/openings.js?v=d240a8e2", "./js/piece-classic.js": "./js/piece-classic.js?v=726fb62a", "./js/pieces.js": "./js/pieces.js?v=1ed80629", "./js/puzzles.js": "./js/puzzles.js?v=c9f063ba", "./js/report.js": "./js/report.js?v=fd28305e", "./js/review.js": "./js/review.js?v=5357907b", "./js/rival.js": "./js/rival.js?v=28f33479", "./js/sound.js": "./js/sound.js?v=c890aa06", "./js/stats.js": "./js/stats.js?v=419c3d70", "./js/store.js": "./js/store.js?v=c73f29a5", "./js/tree.js": "./js/tree.js?v=9038de35", "./js/util.js": "./js/util.js?v=eea3e74a", "./js/voice.js": "./js/voice.js?v=5b4fc52d"}}</script>
+  <script type="importmap">{"imports": {"./config.js": "./config.js?v=4b7c0e9f", "./vendor/chess.js": "./vendor/chess.js?v=802443be", "./js/analysis.js": "./js/analysis.js?v=e1fae2cf", "./js/app.js": "./js/app.js?v=f5dba52f", "./js/bank.js": "./js/bank.js?v=8c97c3d0", "./js/board.js": "./js/board.js?v=2f5abc2b", "./js/bots.js": "./js/bots.js?v=127422cf", "./js/coach.js": "./js/coach.js?v=1f2c5a4b", "./js/coords.js": "./js/coords.js?v=7ac4ef6d", "./js/editor.js": "./js/editor.js?v=8660f735", "./js/endgames.js": "./js/endgames.js?v=0d1ed9b7", "./js/engine.js": "./js/engine.js?v=6d510a86", "./js/faces.js": "./js/faces.js?v=9fce8c38", "./js/home.js": "./js/home.js?v=1fcd3112", "./js/import.js": "./js/import.js?v=1beb4c31", "./js/judge.js": "./js/judge.js?v=66c83e21", "./js/library.js": "./js/library.js?v=9f9b107a", "./js/net.js": "./js/net.js?v=e8a35ab5", "./js/online.js": "./js/online.js?v=099d76da", "./js/openings.js": "./js/openings.js?v=d240a8e2", "./js/piece-classic.js": "./js/piece-classic.js?v=726fb62a", "./js/pieces.js": "./js/pieces.js?v=1ed80629", "./js/puzzles.js": "./js/puzzles.js?v=c9f063ba", "./js/report.js": "./js/report.js?v=fd28305e", "./js/review.js": "./js/review.js?v=5357907b", "./js/rival.js": "./js/rival.js?v=2e50a935", "./js/sound.js": "./js/sound.js?v=c890aa06", "./js/stats.js": "./js/stats.js?v=a38c0a65", "./js/store.js": "./js/store.js?v=c73f29a5", "./js/tree.js": "./js/tree.js?v=da040439", "./js/util.js": "./js/util.js?v=eea3e74a", "./js/voice.js": "./js/voice.js?v=5b4fc52d"}}</script>
   <!-- stamp:end -->
 </head>
 <body data-mode="home">
@@ -21,8 +22,8 @@
   <header class="topbar">
     <button class="icon-btn back-btn" id="app-back" title="Back" aria-label="Back" hidden><svg viewBox="0 0 24 24"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <button class="brand" data-go="home" aria-label="Home">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v2h-1.5l1 4H16v2h-1.2l1.2 7H8l1.2-7H8V9h1.5l1-4H9z"/><rect x="6" y="19" width="12" height="2" rx="1"/></svg>
-      <span>Chess Analyzer</span>
+      <img src="favicon.svg" alt="" width="30" height="30">
+      <span>Atlas<span class="brand-sub">Chess Analyzer</span></span>
     </button>
     <nav class="nav" id="nav" aria-label="Main">
       <button data-go="home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Home</span></button>
@@ -113,9 +114,9 @@
         <div class="scenario-banner" id="ol-draw-offer" hidden><b id="ol-draw-name">Friend</b> offers a draw. <button class="btn small primary" id="ol-draw-yes">Accept</button> <button class="btn small" id="ol-draw-no">Decline</button></div>
         <div class="row ol-actions" id="ol-play-actions"><button class="btn" id="ol-draw">Offer draw</button><button class="btn" id="ol-resign">Resign</button></div>
         <div class="row ol-actions" id="ol-over-actions"><button class="btn primary" id="ol-rematch">Rematch</button><button class="btn" id="ol-analyse">Analyse this game</button><button class="btn" id="ol-leave2">New game</button></div>
-        <article class="card"><div class="card-head"><strong>Moves</strong></div><div id="ol-moves" class="moves"></div></article>
+        <article class="card"><div class="card-head"><h3>Moves</h3></div><div id="ol-moves" class="moves"></div></article>
         <article class="card ol-chat">
-          <div class="card-head"><strong>Chat</strong></div>
+          <div class="card-head"><h3>Chat</h3></div>
           <div id="ol-chat-log" class="ol-chat-log"></div>
           <div class="ol-quick" id="ol-quick"><button>Good luck</button><button>Nice move</button><button>Oops</button><button>Good game</button></div>
           <form id="ol-chat-form" autocomplete="off"><input id="ol-chat-in" maxlength="200" placeholder="Message" enterkeyhint="send"></form>
@@ -127,7 +128,7 @@
     <!-- ============================================================ RIVAL: adapts to you -->
     <aside class="panel" data-panel="rival" hidden>
       <article class="card">
-        <h3>Your Rival</h3>
+        <h3 class="title-av"><span id="rv-face" class="status-av"></span>Your Rival</h3>
         <p class="muted small">It measures how strong you really are, then plays a little above your level and aims at your weak spots. Win and it pushes harder; lose and it eases off. As you get better, it gets better with you.</p>
         <div class="kpis"><div><b id="rv-rating">–</b><span>your strength <span id="rv-conf"></span></span></div><div><b id="rv-level">–</b><span>Rival plays at</span></div><div><b id="rv-record">0–0–0</b><span>won–drawn–lost</span></div></div>
         <svg id="rv-chart" class="rv-chart" viewBox="0 0 300 60" preserveAspectRatio="none" aria-label="Your strength over time"></svg>
@@ -144,7 +145,7 @@
         <p class="muted small" id="rv-hint"></p>
       </article>
       <article class="card" id="rv-test-card" hidden>
-        <div class="card-head"><strong>Strength test</strong><span class="muted small" id="rv-test-progress"></span></div>
+        <div class="card-head"><h3>Strength test</h3><span class="muted small" id="rv-test-progress"></span></div>
         <p class="muted small">12 positions. Each gets harder when you're right and easier when you're wrong, so it homes in on your level. 60 seconds each.</p>
         <div id="rv-test-status" class="status"></div>
         <div class="row"><button class="btn small" id="rv-test-skip">I don't know</button><button class="btn small" id="rv-test-stop">Stop the test</button></div>
@@ -158,7 +159,7 @@
         <p class="muted">From total beginner to full-strength Stockfish. Beat one, move up. Your bot rating goes up and down with every result. Or let <a href="#rival" data-go="rival">your Rival</a> find your level and push you.</p>
         <div class="kpis bot-kpis"><div><b id="bot-my-rating">–</b><span>your bot rating</span></div><div><b id="bot-my-games">0</b><span>games</span></div><div><b id="bot-next">–</b><span>suggested next</span></div></div>
       </div>
-      <div class="row">
+      <div class="card toolbar">
         <label class="stack">You play <select id="bot-color"><option value="random">Random</option><option value="w">White</option><option value="b">Black</option></select></label>
         <label class="stack">Clock <select id="bot-tc"><option value="none">No clock</option><option value="3+2">3 + 2</option><option value="5+3">5 + 3</option><option value="10+5">10 + 5</option><option value="15+10">15 + 10</option><option value="30+0">30 min</option></select></label>
         <label class="stack">Blindfold <select id="bot-blind"><option value="off">Off</option><option value="all">Hide all pieces</option><option value="theirs">Hide the opponent's pieces</option></select></label>
@@ -176,7 +177,7 @@
       <div class="home-grid">
         <article class="home-card primary-card">
           <h3>Play the computer</h3>
-          <p class="muted" id="home-play-sub">Pick a level and see a full review when you finish.</p>
+          <p class="muted small" id="home-play-sub">Pick a level and see a full review when you finish.</p>
           <div class="row">
             <button class="btn primary" id="home-quick">Quick game</button>
             <button class="btn" data-go="rival">Your Rival</button>
@@ -188,12 +189,12 @@
             <button class="btn" id="home-install" hidden>Install the app</button>
           </div>
         </article>
-        <article class="home-card">
+        <article class="home-card hc-third">
           <h3>Puzzles</h3>
           <div class="kpis"><div><b id="home-pz-rating">1200</b><span>rating</span></div><div><b id="home-pz-today">0</b><span>today</span></div><div><b id="home-pz-streak">0</b><span>streak</span></div></div>
           <button class="btn primary" data-go="puzzles">Solve puzzles</button>
         </article>
-        <article class="home-card">
+        <article class="home-card hc-third">
           <h3>Your strength</h3>
           <div class="kpis"><div><b id="home-est">–</b><span>estimated</span></div><div><b id="home-acc">–</b><span>accuracy</span></div><div><b id="home-games">0</b><span>games</span></div></div>
           <p class="muted small" id="home-focus">Play a few games against the computer to get your strength report.</p>
@@ -260,7 +261,7 @@
       <div id="game-report" class="card" hidden></div>
 
       <div id="review-box" class="card" hidden>
-        <div class="card-head"><strong>Game review</strong><span id="review-progress" class="muted small"></span></div>
+        <div class="card-head"><h3>Game review</h3><span id="review-progress" class="muted small"></span></div>
         <svg id="graph" class="graph" viewBox="0 0 100 30" preserveAspectRatio="none"></svg>
         <div id="review-summary" class="summary"></div>
         <p id="move-verdict" class="verdict"></p>
@@ -341,7 +342,7 @@
       </div>
       <div id="pz-status" class="status">Loading puzzles…</div>
       <div id="pz-mode-note" class="note-bar" hidden></div>
-      <div class="row">
+      <div class="row fill">
         <button id="pz-prev" class="btn" title="Previous puzzle">◀ Previous</button>
         <button id="pz-hint" class="btn">Hint</button>
         <button id="pz-solution" class="btn">Solution</button>
@@ -352,7 +353,7 @@
         <span class="switch"><input type="checkbox" id="pz-auto"><span class="track"></span></span></label>
       <p id="pz-info" class="muted small"></p>
       <div class="card">
-        <div class="card-head"><strong>Choose puzzles</strong></div>
+        <div class="card-head"><h3>Choose puzzles</h3></div>
         <div class="two-col">
           <label class="stack">Theme <select id="pz-theme"></select></label>
           <label class="stack">Difficulty
@@ -367,7 +368,7 @@
         </div>
       </div>
       <div class="card">
-        <div class="card-head"><strong>Puzzles you've done</strong><span class="muted small">Tap one to try it again (doesn't change your rating)</span></div>
+        <div class="card-head"><h3>Puzzles you've done</h3><span class="muted small">Tap one to try it again (doesn't change your rating)</span></div>
         <div id="pz-history" class="history"></div>
         <div id="pz-list" class="pz-list"></div>
       </div>
@@ -411,7 +412,7 @@
           <button class="btn" id="co-analyse">Analyse this game</button>
           <button class="btn" id="co-new">New</button>
         </div>
-        <article class="card"><div class="card-head"><strong>Moves</strong><span class="muted small" id="co-score"></span></div><div id="co-moves" class="moves"></div></article>
+        <article class="card"><div class="card-head"><h3>Moves</h3><span class="muted small" id="co-score"></span></div><div id="co-moves" class="moves"></div></article>
       </div>
     </aside>
 
@@ -455,7 +456,7 @@
         </div>
       </div>
       <div class="card">
-        <div class="card-head"><strong>Endgames</strong><span class="muted small">Against full-strength Stockfish</span></div>
+        <div class="card-head"><h3>Endgames</h3><span class="muted small">Against full-strength Stockfish</span></div>
         <div id="eg-list" class="eg-list"></div>
       </div>
     </aside>
@@ -502,19 +503,20 @@
 
     <!-- ============================================================ STATS (owner dashboard) -->
     <section class="page" data-panel="stats" hidden>
+      <div class="page-head"><h2>Stats</h2><p class="muted">How you're doing, what to work on, and every game you've saved.</p></div>
       <div class="segmented" id="stats-tabs" role="tablist">
         <button data-stab="overview" class="on">Overview</button>
-        <button data-stab="report">Strength report</button>
+        <button data-stab="report">Strength</button>
         <button data-stab="games">Games</button>
         <button data-stab="data">Data</button>
       </div>
       <div data-stats="overview">
         <div id="st-kpis" class="kpi-grid"></div>
         <div class="chart-grid">
-          <article class="card"><div class="card-head"><strong>Puzzle rating</strong><span class="muted small" id="st-pz-range"></span></div><div class="fig" id="st-pz-chart"></div></article>
-          <article class="card"><div class="card-head"><strong>Game accuracy</strong><span class="muted small">reviewed games vs the computer</span></div><div class="fig" id="st-acc-chart"></div></article>
-          <article class="card"><div class="card-head"><strong>Activity</strong><span class="muted small">last 28 days</span></div><div id="st-activity" class="activity"></div></article>
-          <article class="card"><div class="card-head"><strong>Results by computer level</strong></div><div id="st-levels"></div></article>
+          <article class="card"><div class="card-head"><h3>Puzzle rating</h3><span class="muted small" id="st-pz-range"></span></div><div class="fig" id="st-pz-chart"></div></article>
+          <article class="card"><div class="card-head"><h3>Game accuracy</h3><span class="muted small">reviewed games vs the computer</span></div><div class="fig" id="st-acc-chart"></div></article>
+          <article class="card"><div class="card-head"><h3>Activity</h3><span class="muted small">last 28 days</span></div><div id="st-activity" class="activity"></div></article>
+          <article class="card"><div class="card-head"><h3>Results by computer level</h3></div><div id="st-levels"></div></article>
         </div>
       </div>
       <div data-stats="report" hidden>
@@ -576,6 +578,7 @@
 
     <!-- ============================================================ SETTINGS -->
     <section class="page" data-panel="settings" hidden>
+      <div class="page-head"><h2>Settings</h2><p class="muted">Looks, sounds, the engine and how games are played. Saved on this device.</p></div>
       <form id="settings-form" onsubmit="return false">
         <article class="card" id="install-card">
           <h3>Install on this device</h3>
@@ -761,6 +764,6 @@
       document.body.appendChild(d);
     }, true);
   </script>
-  <script type="module" src="js/app.js?v=bcd563ae"></script>
+  <script type="module" src="js/app.js?v=f5dba52f"></script>
 </body>
 </html>

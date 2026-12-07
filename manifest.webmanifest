@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Chess Analyzer",
-  "short_name": "Chess",
+  "name": "Atlas Chess Analyzer",
+  "short_name": "Atlas Chess",
   "description": "Play, analyse and train: bots, puzzles, openings, endgames and game reviews, offline.",
   "lang": "en-ZA",
   "start_url": "./#home",

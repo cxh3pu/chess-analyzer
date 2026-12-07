@@ -100,7 +100,7 @@ export class GameTree {
   toPgn() {
     const headers = {
       Event: "Analysis",
-      Site: "Chess Analyzer",
+      Site: "Atlas Chess Analyzer",
       Date: new Date().toISOString().slice(0, 10).replaceAll("-", "."),
       White: "?",
       Black: "?",

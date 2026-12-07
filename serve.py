@@ -29,7 +29,7 @@ if __name__ == "__main__":
     handler = functools.partial(NoCacheHandler, directory=str(ROOT))
     with http.server.ThreadingHTTPServer(("127.0.0.1", PORT), handler) as httpd:
         url = f"http://localhost:{PORT}"
-        print(f"Chess Analyzer running at {url}  (close this window to stop)")
+        print(f"Atlas Chess Analyzer running at {url}  (close this window to stop)")
         if "--no-browser" not in sys.argv:
             webbrowser.open(url)
         httpd.serve_forever()

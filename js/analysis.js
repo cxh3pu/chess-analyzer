@@ -11,6 +11,7 @@ import { botMove, recordBotResult } from "./bots.js";
 import { addMistakes } from "./bank.js";
 import { rivalBot, rivalMove, recordRivalResult, rivalReviewed } from "./rival.js";
 import { play, playMove } from "./sound.js";
+import { botFace } from "./faces.js";
 import {
   $, colorName, turnOf, uciToMove, moveToUci, checkSquare, winPct, formatEval, pvToSan, uciToSan,
   resolveMove, isPromoOpen, legalDests, loadOpenings, openingAt, toast, download, escapeHtml,
@@ -744,6 +745,12 @@ export function createAnalysis(ctx) {
   }
 
   function renderStatus() {
+    renderStatusText();
+    const el = $("#status");
+    if (mode === "play" && bot && !drill) el.insertAdjacentHTML("afterbegin", `<span class="status-av">${botFace(bot.id, bot.name)}</span>`);
+  }
+
+  function renderStatusText() {
     const el = $("#status");
     if (drill) return (el.textContent = "Practising your mistakes");
     const t = turnOf(current.fen);

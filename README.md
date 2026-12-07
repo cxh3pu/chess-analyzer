@@ -1,4 +1,4 @@
-# Chess Analyzer
+# Atlas Chess Analyzer
 
 A free chess practice app: play the computer, review your games with Stockfish, and train with puzzles,
 openings, endgames and coordinates. Everything runs in your browser — no server, no account, no cost.
@@ -42,6 +42,7 @@ time are on the Rival page; every game is reviewed and corrects the estimate.
 Twelve opponents from **Pip (400)** to **Stockfish (3200)**. The weak ones look only a move or two ahead and
 sometimes play a worse move on purpose, like a real beginner; from 1400 up they use Stockfish's own rating limit.
 Every result moves your **bot rating**, and the page suggests the next bot to beat — climb the ladder.
+Each bot has its own portrait, which also shows beside the move status while you play it.
 
 ### Play a friend online
 **Play → ⋯ → Play a friend online** (or **Play a friend** on Home): create a game, then copy or share the link (or
@@ -175,6 +176,7 @@ pop-ups. Plus computer strength, think time, clock, engine depth, and all the lo
 | `js/app.js` | Starts everything; the Settings page; moving between pages |
 | `js/analysis.js` | Play & analyse: computer games, clock, review, mistake practice |
 | `js/bots.js` | The bots: how each picks a move, your bot rating, the ladder |
+| `js/faces.js` | Bot portraits, drawn in code (no image files) |
 | `js/online.js`, `js/net.js` | Play a friend: game, clocks, chat, rematch; the browser-to-browser connection |
 | `js/rival.js` | Your Rival: strength test, adaptive strength, how it picks uncomfortable moves |
 | `turn-worker/` | Optional Cloudflare Worker that hands out relay (TURN) credentials for online play |

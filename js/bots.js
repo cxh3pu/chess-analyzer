@@ -4,6 +4,7 @@
 import { BOTS } from "../config.js";
 import { getProgress, updateProgress } from "./library.js";
 import { $, escapeHtml } from "./util.js";
+import { botFace } from "./faces.js";
 
 /**
  * A bot's move. Strong bots use Stockfish's own rating limit; weak bots look
@@ -66,8 +67,8 @@ export function createBots(ctx) {
       const r = pb.vs[b.id];
       const rec = r ? `${r.w} won · ${r.d} drawn · ${r.l} lost` : "Not played yet";
       return `<button class="bot-card${b === next ? " suggested" : ""}" data-bot="${b.id}">
-        <span class="bot-av">${b.id === "fish" ? "SF" : b.name[0]}</span>
-        <span><b>${escapeHtml(b.name)}</b><span class="rt">${b.rating}</span>${r?.w ? ` <span class="beaten">✓ beaten</span>` : ""}${b === next ? ` <span class="badge">next</span>` : ""}</span>
+        <span class="bot-av">${botFace(b.id, b.name)}</span>
+        <span class="bot-top"><b>${escapeHtml(b.name)}</b><span class="rt">${b.rating}</span>${r?.w ? `<span class="beaten">✓ beaten</span>` : ""}${b === next ? `<span class="badge">Next</span>` : ""}</span>
         <span class="muted small">${escapeHtml(b.style)}</span>
         <span class="rec">${rec}</span>
       </button>`;

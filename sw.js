@@ -11,7 +11,7 @@
 // Only this site's own files are kept. Nothing from other sites (the online
 // signalling servers, the relay) passes through here.
 
-const CACHE = "chess-analyzer-v1";
+const CACHE = "atlas-chess-v2"; // change the name to drop every kept file (e.g. new icons)
 const CORE = [
   "./",
   "manifest.webmanifest",
