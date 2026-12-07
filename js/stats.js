@@ -1,0 +1,278 @@
+// Stats: your own admin page — progress over time, the strength report,
+// every saved game, and backup / reset tools.
+
+import { listGames, deleteGame, getProgress, updateProgress } from "./library.js";
+import { exportAll, importAll, save } from "./store.js";
+import { strengthReport, PHASES, PHASE_NAME } from "./report.js";
+import { ENDGAMES } from "./endgames.js";
+import { nice } from "./puzzles.js";
+import { gameRow, outcomeOf } from "./home.js";
+import { $, $$, download, toast } from "./util.js";
+
+const DAY = 86400000;
+const dayKey = (d) => new Date(d).toDateString();
+const gameTime = (g) => (g.saved ? Date.parse(g.saved) : Date.parse((g.date ?? "").replaceAll(".", "-")) || 0);
+
+/** A simple line chart as SVG, drawn at the box's real pixel size so text stays crisp. */
+function lineChart(el, values, { min, max, fmt = (v) => v, emptyText }) {
+  if (values.length < 2) return (el.innerHTML = `<div class="empty">${emptyText}</div>`);
+  const w = el.clientWidth || 300;
+  const h = el.clientHeight || 170;
+  const pad = { l: 36, r: 8, t: 10, b: 18 };
+  const lo = min ?? Math.min(...values);
+  const hi = max ?? Math.max(...values);
+  const span = hi - lo || 1;
+  const x = (i) => pad.l + (i / (values.length - 1)) * (w - pad.l - pad.r);
+  const y = (v) => pad.t + (1 - (v - lo) / span) * (h - pad.t - pad.b);
+  const pts = values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  const grid = [lo, (lo + hi) / 2, hi]
+    .map((v) => `<line x1="${pad.l}" x2="${w - pad.r}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".12"/>
+      <text x="${pad.l - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${fmt(Math.round(v))}</text>`)
+    .join("");
+  const last = values.at(-1);
+  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img">
+    ${grid}
+    <polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="${x(values.length - 1)}" cy="${y(last)}" r="4" fill="var(--accent)"/>
+    <text x="${pad.l}" y="${h - 3}" font-size="11" fill="var(--muted)">oldest</text>
+    <text x="${w - pad.r}" y="${h - 3}" font-size="11" fill="var(--muted)" text-anchor="end">latest</text>
+  </svg>`;
+}
+
+export function createStats(ctx) {
+  let tab = "overview";
+
+  function showTab(name) {
+    tab = name;
+    for (const b of $$("#stats-tabs [data-stab]")) b.classList.toggle("on", b.dataset.stab === name);
+    for (const d of $$("[data-stats]")) d.hidden = d.dataset.stats !== name;
+    ({ overview: renderOverview, report: renderReport, games: renderGames, data: renderData })[name]();
+  }
+
+  // ---------------------------------------------------------------- overview
+
+  function renderOverview() {
+    const games = listGames();
+    const p = getProgress();
+    const pz = p.puzzle;
+    const vsCpu = games.filter((g) => g.you);
+    const r = strengthReport(games, pz.history, pz.rating);
+    const week = Date.now() - 7 * DAY;
+
+    const weekAgo = [...pz.history].reverse().find((h) => h.at && h.at < week);
+    const pzDelta = weekAgo ? pz.rating - weekAgo.rating : null;
+    const results = { win: 0, draw: 0, loss: 0 };
+    for (const g of vsCpu) results[outcomeOf(g)] = (results[outcomeOf(g)] ?? 0) + 1;
+    const reviewed = vsCpu.filter((g) => g.summary);
+    const recentAcc = reviewed.slice(0, 5).map((g) => g.summary.acc);
+    const olderAcc = reviewed.slice(5, 10).map((g) => g.summary.acc);
+    const avg = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+    const accDelta = recentAcc.length && olderAcc.length ? Math.round(avg(recentAcc) - avg(olderAcc)) : null;
+    const delta = (d, unit = "") => (d == null || d === 0 ? "" : `<span class="delta ${d > 0 ? "up" : "down"}">${d > 0 ? "▲" : "▼"} ${Math.abs(d)}${unit}</span>`);
+    const egDone = ENDGAMES.filter((e) => p.endgames[e.id]?.done).length;
+
+    const kpis = [
+      [pz.rating, `Puzzle rating${pzDelta != null ? " · vs a week ago" : ""}`, delta(pzDelta)],
+      [r.estRating ? `~${r.estRating}` : "–", "Estimated playing strength"],
+      [r.acc != null ? `${r.acc}%` : "–", "Average game accuracy", delta(accDelta, "%")],
+      [`${results.win}/${results.draw}/${results.loss}`, "Won / drawn / lost vs computer"],
+      [`${pz.solved}`, `Puzzles solved · best streak ${pz.bestStreak}`],
+      [`${egDone}/${ENDGAMES.length}`, "Endgames mastered"],
+      [`${p.mistakes.fixed}`, "Own mistakes fixed in practice"],
+      [`${Math.max(p.coords.best.w, p.coords.best.b)}`, "Best coordinates score"],
+    ];
+    $("#st-kpis").innerHTML = kpis.map(([v, label, d = ""]) => `<div class="kpi"><b>${v}${d}</b><span>${label}</span></div>`).join("");
+
+    const hist = pz.history.slice(-150);
+    lineChart($("#st-pz-chart"), [1200, ...hist.map((h) => h.rating)].slice(-150), {
+      emptyText: "Solve a few puzzles to see your rating line.",
+    });
+    $("#st-pz-range").textContent = hist.length ? `last ${hist.length} puzzles` : "";
+    lineChart($("#st-acc-chart"), reviewed.slice(0, 40).reverse().map((g) => g.summary.acc), {
+      min: 0, max: 100, fmt: (v) => `${v}%`,
+      emptyText: "Finish two games against the computer (with review on) to see your accuracy trend.",
+    });
+
+    // activity: puzzles + games per day for the last 28 days
+    const counts = new Map();
+    const bump = (t) => t && counts.set(dayKey(t), (counts.get(dayKey(t)) ?? 0) + 1);
+    pz.history.forEach((h) => bump(h.at));
+    games.forEach((g) => bump(gameTime(g)));
+    const days = Array.from({ length: 28 }, (_, i) => new Date(Date.now() - (27 - i) * DAY));
+    $("#st-activity").innerHTML = days
+      .map((d) => {
+        const n = counts.get(d.toDateString()) ?? 0;
+        const lvl = n === 0 ? "" : n < 4 ? "l1" : n < 10 ? "l2" : "l3";
+        return `<i class="${lvl}" title="${d.toLocaleDateString()}: ${n} puzzle${n === 1 ? "" : "s"}/games"></i>`;
+      })
+      .join("");
+
+    // results by level
+    const byLevel = new Map();
+    for (const g of vsCpu) {
+      if (g.level == null) continue;
+      const s = byLevel.get(g.level) ?? { win: 0, draw: 0, loss: 0, unfinished: 0, acc: [] };
+      s[outcomeOf(g)]++;
+      if (g.summary) s.acc.push(g.summary.acc);
+      byLevel.set(g.level, s);
+    }
+    $("#st-levels").innerHTML = byLevel.size
+      ? `<table class="table"><thead><tr><th>Level</th><th class="num">Won</th><th class="num">Drawn</th><th class="num">Lost</th><th class="num">Avg accuracy</th></tr></thead><tbody>${[...byLevel]
+          .sort((a, b) => a[0] - b[0])
+          .map(([lv, s]) => `<tr><td>${lv}</td><td class="num">${s.win}</td><td class="num">${s.draw}</td><td class="num">${s.loss}</td><td class="num">${s.acc.length ? Math.round(avg(s.acc)) + "%" : "–"}</td></tr>`)
+          .join("")}</tbody></table>
+        <p class="muted small">Aim for a level where you win about half your games, then move up.</p>`
+      : `<p class="muted">No games against the computer yet.</p>`;
+  }
+
+  // ---------------------------------------------------------------- strength report
+
+  function renderReport() {
+    const p = getProgress();
+    const r = strengthReport(listGames(), p.puzzle.history, p.puzzle.rating);
+    const el = $("#st-report");
+    const tips = r.tips.map((t, i) => `<li><button class="btn small primary" data-tip="${i}">${t.mode === "puzzles" ? "Start puzzles" : t.mode === "analysis" ? "Play a game" : "Practise"}</button> ${t.text}</li>`);
+    const themeRows = [...r.themes].sort((a, b) => a.pct - b.pct);
+
+    if (!r.games) {
+      el.innerHTML = `<article class="card"><h3>Your strength report</h3>
+        <p>This report reads your <b>reviewed games against the computer</b> and your puzzle results, then tells you what you do well and what costs you points.</p>
+        <p class="muted">You don't have a reviewed game yet. Play one — with "Review my game automatically" on (Settings → Playing) it's reviewed as soon as it ends.</p>
+        <div class="row"><button class="btn primary" id="rp-play">Play the computer</button></div>
+        ${themeRows.length ? `<h4>Puzzle themes so far</h4>${themeTable(themeRows)}` : ""}
+      </article>`;
+      $("#rp-play").onclick = () => ctx.switchMode("home");
+      return;
+    }
+
+    el.innerHTML = `
+      <div class="report-head">
+        <div class="kpi"><b>~${r.estRating}</b><span>Estimated strength</span></div>
+        <div class="kpi"><b>${r.acc}%</b><span>Average accuracy</span></div>
+        <div class="kpi"><b>${r.rates.blunders.toFixed(1)}</b><span>Blunders per game</span></div>
+        <div class="kpi"><b>${r.games}</b><span>Reviewed games${r.games < 5 ? " (more = better report)" : ""}</span></div>
+      </div>
+      <div class="report-cols">
+        <article class="card"><h3>Strengths</h3>
+          <ul class="points">${r.good.map((x) => `<li class="good">${x}</li>`).join("") || `<li>Nothing stands out yet — that comes with more games.</li>`}</ul></article>
+        <article class="card"><h3>Weaknesses</h3>
+          <ul class="points">${r.bad.map((x) => `<li class="bad">${x}</li>`).join("") || `<li>${r.games < 3 ? "Too early to tell — play a few more games." : "No clear weak spot. Try a stronger level."}</li>`}</ul></article>
+        <article class="card"><h3>By phase of the game</h3>
+          <div class="bars">${PHASES.map((ph) =>
+            r.phases[ph] ? `<div class="bar"><span>${PHASE_NAME[ph]}</span><span class="fill"><i style="width:${r.phases[ph].acc}%"></i></span><b>${r.phases[ph].acc}%</b></div>` : "",
+          ).join("")}</div>
+          <table class="table"><tbody>
+            <tr><td>Mistakes per game</td><td class="num">${r.rates.mistakes.toFixed(1)}</td></tr>
+            <tr><td>Pieces left hanging per game</td><td class="num">${r.rates.hung.toFixed(1)}</td></tr>
+            <tr><td>Missed wins per game</td><td class="num">${r.rates.missedWin.toFixed(1)}</td></tr>
+            <tr><td>Best level beaten</td><td class="num">${r.bestWinLevel ?? "–"}</td></tr>
+          </tbody></table></article>
+        <article class="card"><h3>What to practise next</h3><ul class="points">${tips.join("")}</ul></article>
+      </div>
+      ${themeRows.length ? `<article class="card"><h3>Puzzle themes</h3>${themeTable(themeRows)}</article>` : ""}
+      <p class="muted small">Based on your last ${r.games} reviewed games against the computer and ${p.puzzle.history.length} puzzles. "Estimated strength" is a rough guide from how many points your moves lose on average — not an official rating.</p>`;
+    el.querySelectorAll("[data-tip]").forEach((b) => {
+      const t = r.tips[Number(b.dataset.tip)];
+      b.onclick = () => (t.mode === "analysis" ? ctx.switchMode("home") : ctx.switchMode(t.mode, t.args));
+    });
+  }
+
+  const themeTable = (rows) => `<table class="table"><thead><tr><th>Theme</th><th class="num">Tried</th><th class="num">Solved</th></tr></thead><tbody>${rows
+    .map((t) => `<tr><td>${nice(t.theme)}</td><td class="num">${t.n}</td><td class="num">${t.pct}%</td></tr>`)
+    .join("")}</tbody></table>`;
+
+  // ---------------------------------------------------------------- games
+
+  function renderGames() {
+    const f = $("#st-filter").value;
+    const games = listGames().filter((g) =>
+      f === "all" ? true : f === "cpu" ? g.you : f === "unreviewed" ? g.you && !g.summary : outcomeOf(g) === f,
+    );
+    $("#st-games").innerHTML = games.map((g) => gameRow(g, { remove: true })).join("") || `<p class="muted">No games here.</p>`;
+  }
+  $("#st-filter").onchange = renderGames;
+  $("#st-games").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-act]");
+    const id = e.target.closest(".game-row")?.dataset.id;
+    if (!b || !id) return;
+    if (b.dataset.act === "open") return ctx.switchMode("analysis", { gameId: id });
+    if (confirm("Delete this game? This can't be undone.")) {
+      deleteGame(id);
+      renderGames();
+    }
+  });
+
+  // ---------------------------------------------------------------- data
+
+  function renderData() {
+    let bytes = 0;
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k.startsWith("chess-analyzer:")) bytes += k.length + (localStorage.getItem(k)?.length ?? 0);
+    }
+    $("#dt-storage").textContent = `${listGames().length} game${listGames().length === 1 ? "" : "s"} and your progress use about ${Math.max(1, Math.round((bytes * 2) / 1024))} KB of this browser's storage (browsers allow about 5 MB). Everything stays on this device — download a backup to move it to another.`;
+  }
+  $("#pr-export").onclick = () => {
+    const games = listGames();
+    if (!games.length) return toast("No games to download yet.");
+    download(`my-games-${new Date().toISOString().slice(0, 10)}.pgn`, games.map((g) => g.pgn).join("\n\n"), "application/x-chess-pgn");
+  };
+  $("#pr-backup").onclick = () =>
+    download(`chess-analyzer-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(exportAll(), null, 1), "application/json");
+  $("#pr-restore").onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (!confirm("Restore this backup? It replaces your current games, progress and settings.")) return;
+      importAll(data);
+      location.reload();
+    } catch {
+      toast("That file isn't a Chess Analyzer backup.");
+    }
+    e.target.value = "";
+  };
+  $("#dt-reset-puzzles").onclick = () => {
+    if (!confirm("Reset your puzzle rating to 1200 and clear your puzzle history? This can't be undone.")) return;
+    updateProgress((p) => (p.puzzle = { rating: 1200, history: [], solved: 0, failed: 0, streak: 0, bestStreak: 0, seen: [] }));
+    toast("Puzzle progress reset");
+    renderData();
+  };
+  $("#dt-reset-training").onclick = () => {
+    if (!confirm("Clear your openings, endgames, coordinates and mistake-practice progress? This can't be undone.")) return;
+    updateProgress((p) => {
+      p.endgames = {};
+      p.openings = { favourites: p.openings.favourites, drills: {} };
+      p.coords = { best: { w: 0, b: 0 }, runs: 0 };
+      p.mistakes = { fixed: 0 };
+    });
+    toast("Training progress reset (favourite openings kept)");
+  };
+  $("#dt-delete-games").onclick = () => {
+    const n = listGames().length;
+    if (!n) return toast("There are no saved games.");
+    if (!confirm(`Delete all ${n} saved games? Download a backup first if you might want them. This can't be undone.`)) return;
+    save("games", []);
+    toast("All games deleted");
+    renderData();
+  };
+
+  $("#stats-tabs").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-stab]");
+    if (b) showTab(b.dataset.stab);
+  });
+  let resizeTimer;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => document.body.dataset.mode === "stats" && tab === "overview" && renderOverview(), 150);
+  });
+
+  return {
+    dests: () => [],
+    onMove() {},
+    enter(args = {}) {
+      showTab(args.tab ?? tab);
+    },
+    exit() {},
+  };
+}

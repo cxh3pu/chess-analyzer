@@ -103,6 +103,7 @@ export const DEFAULTS = {
   showEvalBar: true,        // the white/black bar beside the board
   animate: true,            // slide pieces when moving
   sound: true,              // move sounds
+  showDests: true,          // dots on the squares a picked-up piece can go to
 
   // Analysis
   depth: 18,                // how deep the engine thinks per position (10–30). Higher = stronger, slower.
@@ -114,4 +115,12 @@ export const DEFAULTS = {
   computerLevel: 6,         // 0 (weakest) – 20 (full strength)
   computerThinkMs: 700,     // how long the computer thinks per move, in milliseconds
   timeControl: "none",      // "none", or "minutes+increment" like "5+0", "10+5"
+  autoReview: true,         // review a game against the computer as soon as it ends
+  allowHints: true,         // show the Hint button during games
+  allowTakeback: true,      // show the Take back button during games
+
+  // Puzzles
+  puzzleAutoNext: true,     // go to the next puzzle by itself after you solve one
+  puzzleDelay: 1200,        // how long to wait first, in milliseconds
+  showRatingToast: true,    // pop up "+12" style rating changes
 };

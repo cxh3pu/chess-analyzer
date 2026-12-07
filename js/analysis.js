@@ -4,6 +4,7 @@
 import { Chess, validateFen } from "../vendor/chess.js";
 import { GameTree } from "./tree.js";
 import { saveGame, getGame, updateProgress } from "./library.js";
+import { moveRecords, gameSummary, gameTakeaways, PHASES, PHASE_NAME } from "./report.js";
 import { play, playMove } from "./sound.js";
 import {
   $, colorName, turnOf, uciToMove, moveToUci, checkSquare, winPct, formatEval, pvToSan, uciToSan,
@@ -30,6 +31,7 @@ export function createAnalysis(ctx) {
   let shownLines = [];
   let hintsUsed = 0;
   let gameId = null;
+  let reportColor = null; // whose play the game report is about (you, in games vs the computer)
   let savedOnEnd = false;
   let drill = null; // practise-my-mistakes state
   let active = false;
@@ -545,20 +547,24 @@ export function createAnalysis(ctx) {
     if (mode !== "play" && !gameId && !force) return;
     tree.headers.Result = pgnResult();
     const known = (v) => v && !/^\?+$/.test(v) && !v.includes("?");
-    gameId = saveGame({
+    const summary = reviewed && reportColor ? gameSummary(moveRecords(tree.mainline()), reportColor) : undefined;
+    const entry = {
       id: gameId ?? undefined,
       date: known(tree.headers.Date) ? tree.headers.Date : new Date().toISOString().slice(0, 10).replaceAll("-", "."),
       white: known(tree.headers.White) ? tree.headers.White : "White",
       black: known(tree.headers.Black) ? tree.headers.Black : "Black",
       result: pgnResult(),
-      you: mode === "play" ? playerColor : null,
-      level: mode === "play" ? level : null,
-      hints: hintsUsed,
+      you: reportColor ?? undefined,
+      level: mode === "play" ? level : undefined,
+      hints: mode === "play" ? hintsUsed : undefined,
       moves,
       opening: lastOpening(tip())?.name ?? "",
-      accuracy: reviewed ? { w: accuracy("w"), b: accuracy("b") } : null,
+      accuracy: reviewed ? { w: accuracy("w"), b: accuracy("b") } : undefined,
+      summary,
       pgn: tree.toPgn(),
-    });
+    };
+    for (const k of Object.keys(entry)) if (entry[k] === undefined) delete entry[k];
+    gameId = saveGame(entry);
   }
 
   function onGameEnd() {
@@ -567,6 +573,52 @@ export function createAnalysis(ctx) {
     stopClock();
     play("end");
     persistGame();
+    if (settings().autoReview && tree.mainline().length > 2) setTimeout(() => active && !reviewing && !reviewed && runReview(), 400);
+  }
+
+  // ---------------------------------------------------------------- game report (games vs the computer)
+
+  function renderGameReport() {
+    const el = $("#game-report");
+    if (!reviewed || !reportColor || drill) return (el.hidden = true);
+    const line = tree.mainline();
+    const s = gameSummary(moveRecords(line), reportColor);
+    if (!s) return (el.hidden = true);
+    el.hidden = false;
+    const t = gameTakeaways(s);
+    const res = pgnResult();
+    const outcome = res === "1/2-1/2" ? "Draw" : res === "*" ? "Unfinished" : (res === "1-0") === (reportColor === "w") ? "You won" : "You lost";
+    const moments = line
+      .slice(1)
+      .filter((n) => n.move.color === reportColor && (n.tag === "blunder" || n.tag === "mistake"))
+      .sort((a, b) => (b.drop ?? 0) - (a.drop ?? 0))
+      .slice(0, 3);
+    const moveLabel = (n) => {
+      const [, t, , , , full] = n.parent.fen.split(" ");
+      return `${full}${t === "w" ? "." : "…"} ${n.move.san}`;
+    };
+    el.innerHTML = `
+      <div class="card-head"><strong>Game report</strong><span class="muted small">${outcome}${level != null && mode === "play" ? ` · level ${level}` : ""}</span></div>
+      <div class="report-grid">
+        <div><b>${s.acc}%</b><span>accuracy</span></div>
+        <div><b>~${s.rating}</b><span>played like</span></div>
+        <div><b>${s.blunders}/${s.mistakes}</b><span>blunders/mistakes</span></div>
+      </div>
+      <div class="bars">${PHASES.map((p) =>
+        s.phases[p] ? `<div class="bar"><span>${PHASE_NAME[p]}</span><span class="fill"><i style="width:${s.phases[p].acc}%"></i></span><b>${s.phases[p].acc}%</b></div>` : "",
+      ).join("")}</div>
+      <ul class="points">
+        ${t.good.map((x) => `<li class="good">${x}</li>`).join("")}
+        ${t.bad.map((x) => `<li class="bad">${x}</li>`).join("")}
+        ${!t.good.length && !t.bad.length ? `<li>A steady game with no big swings.</li>` : ""}
+      </ul>
+      ${moments.length ? `<div class="muted small">Key moments — tap to look:</div><div class="moments">${moments
+        .map((n) => `<button data-node="${n.id}"><span class="tag-${n.tag}">${moveLabel(n)}${n.tag === "blunder" ? "??" : "?"}</span> — best was ${uciToSan(n.parent.fen, n.parent.best)}</button>`)
+        .join("")}</div>` : ""}
+      <div class="row"><button class="btn small" id="btn-full-report">My full strength report</button></div>
+      <p class="muted small">"Played like" is a rough estimate from how much each move lost.</p>`;
+    $("#btn-full-report").onclick = () => ctx.switchMode("stats", { tab: "report" });
+    el.querySelectorAll("[data-node]").forEach((b) => (b.onclick = () => goTo(findNode(Number(b.dataset.node)))));
   }
 
   // ---------------------------------------------------------------- rendering
@@ -671,6 +723,10 @@ export function createAnalysis(ctx) {
     const visible = engineVisible();
     const hasMoves = tree.root.children.length > 0;
     $("#play-bar").hidden = !inProgress || !!drill;
+    $("#btn-hint").hidden = !settings().allowHints;
+    $("#btn-takeback").hidden = !settings().allowTakeback;
+    $("#start-box").hidden = mode !== "analysis" || hasMoves || !!drill;
+    renderGameReport();
     $("#engine-hidden").hidden = visible;
     $("#engine-lines").hidden = !visible;
     $("#engine-buttons").hidden = !visible;
@@ -714,6 +770,7 @@ export function createAnalysis(ctx) {
     resetGameState();
     mode = newMode;
     playerColor = color;
+    reportColor = newMode === "play" ? color : null;
     level = settings().computerLevel;
     tree.reset(fen);
     const date = new Date().toISOString().slice(0, 10).replaceAll("-", ".");
@@ -733,6 +790,7 @@ export function createAnalysis(ctx) {
     if (validateFen(text).ok) tree.reset(text);
     else tree.loadPgn(text);
     gameId = id;
+    reportColor = null;
     mode = "analysis";
     board.setOrientation("w");
     current = tip();
@@ -915,10 +973,27 @@ export function createAnalysis(ctx) {
     });
   }
 
+  function quickGame() {
+    const color = Math.random() < 0.5 ? "w" : "b";
+    newGame({ newMode: "play", color, tc: settings().timeControl });
+    toast(`You're ${colorName(color)} · level ${settings().computerLevel}`);
+  }
+
+  $("#play-menu").addEventListener("click", (e) => {
+    if (e.target.closest(".menu-list button")) $("#play-menu").open = false;
+  });
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest("#play-menu")) $("#play-menu").open = false;
+  });
+  $("#btn-start-play").onclick = quickGame;
+
   setupDialogs();
   setupEvents();
 
   return {
+    inProgress: () => gameInProgress(),
+    quickGame,
+    openNewGameDialog: () => $("#btn-new").click(),
     dests,
     onMove,
     enter(args = {}) {
@@ -928,6 +1003,10 @@ export function createAnalysis(ctx) {
         if (g) {
           loadPgnText(g.pgn, g.id);
           if (g.you) board.setOrientation(g.you);
+          reportColor = g.you ?? null;
+          level = g.level ?? level;
+          // games vs the computer from before reviews were automatic
+          if (g.you && !g.summary && args.review !== false) setTimeout(() => active && !reviewing && !reviewed && runReview(), 300);
         }
       } else if (args.pgn) {
         loadPgnText(args.pgn);
@@ -979,7 +1058,7 @@ export function createAnalysis(ctx) {
       return true;
     },
     onSettingsChanged(name) {
-      if (["depth", "lines", "helpDuringPlay", "showArrows"].includes(name)) refresh();
+      if (["depth", "lines", "helpDuringPlay", "showArrows", "allowHints", "allowTakeback"].includes(name)) refresh();
     },
   };
 }

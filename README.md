@@ -12,50 +12,61 @@ the engine when a page is opened straight from a file.)
 
 ## What's in it
 
+The top bar (a bottom bar on phones) has five places: **Home**, **Play**, **Puzzles**, **Train** and **Stats**,
+plus a sound on/off button and **Settings** (the gear).
+
+### Home
+Start a **Quick game** (random colour, your usual level), pick game settings, resume a game in progress, jump to
+puzzles or training, and see your latest numbers and games.
+
 ### Play & analyse
 | You want to… | Do this |
 |---|---|
-| Play the computer | **New game** → strength 0–20, colour, and a clock (bullet to classical) if you want one |
-| Get help while playing | Tick *Engine help during play*. Off = engine hidden until the game ends; **Hint** still shows one move (it's counted) |
-| Review a game | **Review this game** — marks `?!` `?` `??`, accuracy per side, a clickable graph, and "Best was…" with **Try it** |
+| Play the computer | **Quick game**, or **⋯ → New game** for strength 0–20, colour and a clock |
+| Get a report on your game | It's automatic: when a game against the computer ends it's reviewed and a **Game report** shows accuracy, a "played like" rating estimate, accuracy per phase (opening / middlegame / endgame), what went well, what didn't, and the key moments to look at |
+| Get help while playing | Settings → *Engine help during play*. Off = engine hidden until the game ends; **Hint** still shows one move (it's counted) |
 | Practise your mistakes | After a review, **Practise my mistakes** puts you back before each mistake to find a better move |
-| Try a different move | Click any move, play another on the board; it's kept as a side line. **Engine answers my moves** replies for the other side |
+| Try a different move | Click any move, play another on the board; it's kept as a side line |
 | Follow the engine's idea | Click an engine line to play its first move, **+ line** adds the whole line, or **Play best move** |
-| Play on from any position | **Play from here** — you take the side to move against the computer |
-| Set up a position | **Set up position** — place pieces, then analyse it or play it |
-| Make notes | Type in the box under the moves; notes go into the PGN |
-| Draw on the board | Right-click a square to circle it, right-drag for an arrow |
-| Import / export | Paste a PGN or FEN from Chess.com, Lichess or anywhere; export with side lines and notes |
+| Play on, set up, import, export | The **⋯** menu: Play from here, Set up position, Import PGN/FEN, Export |
+| Make notes / draw | Type under the moves (notes go into the PGN); right-click to circle, right-drag for arrows |
 
-Opening names show above the engine as you play.
+Keys: ← → step through moves, Home / End jump to start / end, F flips the board.
 
 ### Puzzles
-About 3,700 real puzzles (ratings 500–2900) from the Lichess puzzle database. You get a puzzle rating that moves
-with each result; pick a theme (forks, pins, mate in 2, endgames… 48 themes) and easier or harder puzzles.
-Hint, Show solution, Retry, and Analyse any puzzle position.
+About 3,700 real puzzles (ratings 500–2900) from the Lichess puzzle database, with a puzzle rating that moves
+with each result. Pick a theme (48) and easier or harder puzzles.
+- **Next puzzle automatically** after you solve one (switch on the puzzle page or in Settings; you can set the wait).
+  Tap *Stay here* to stop it for that puzzle.
+- **◀ Previous** and the **Puzzles you've done** list take you back to any finished puzzle. Replays don't change
+  your rating.
+- Hint, Show solution, Retry, and Analyse any puzzle position.
 
-### Openings
-3,865 named openings. Search, star ★ the ones you play to build your list, choose White or Black, and play your
-side from memory — the app plays the other side and shakes if you go wrong (after two misses it highlights the
-piece). Finish a line and **Play on vs computer** from there. **Random from my list** for review.
+### Train
+**Openings** (3,865 named lines; star yours and drill them from memory), **Endgames** (12 classic positions vs
+full-strength Stockfish) and **Coordinates** (30-second square-naming drill). Switch between them with the tabs at
+the top of the panel; Train remembers the last one you used.
 
-### Endgames
-12 classic positions to win or hold against full-strength Stockfish: queen, rook and two-bishop mates, key
-pawn endings, opposition, Lucena, Philidor, and bishop + knight for experts. Each has a tip, Hint and Take back.
+### Stats (your admin page)
+- **Overview** — puzzle rating (with change over the last week), estimated strength, average accuracy (and whether
+  it's going up), wins/draws/losses, a puzzle-rating chart, a game-accuracy chart, 28 days of activity, and
+  results per computer level.
+- **Strength report** — reads your last 50 reviewed games against the computer and your puzzle results: your
+  strengths, your weaknesses (weakest phase, blunders, hanging pieces, missed wins, missed mates, king safety,
+  converting won positions), puzzle themes you're good and bad at, and buttons that start the right practice.
+- **Games** — every saved game, filter by won / lost / drawn / not reviewed; open, review or delete.
+- **Data** — back up everything, restore a backup, download all games as PGN, reset puzzles / training, delete games.
 
-### Coordinates
-30-second drill: a square is named, click it. From White's or Black's side, with or without labels.
+Everything is stored in your browser on that device. Use **Stats → Data → Download backup** to move it.
 
-### My games
-Games against the computer save themselves (others with Export → **Save to My games**). Stats on games,
-accuracy, puzzle rating (with a graph), openings, endgames and coordinates. Download all games as PGN, and
-**Back up everything** / **Restore backup** to move your progress to another computer or browser.
-
-Keys in Play & analyse: ← → step through moves, Home / End jump to start / end, F flips the board.
+### Settings
+Everything can be switched off: sounds, sliding pieces, coordinates, engine arrows, eval bar, legal-move dots,
+engine help during play, automatic game review, Hint and Take back buttons, next puzzle automatically, rating
+pop-ups. Plus computer strength, think time, clock, engine depth, and all the looks below.
 
 ## Change the look
 
-- **Settings** has visual pickers for **12 board palettes**, **11 piece sets**, **8 piece-colour palettes** (for the
+- **Settings** (gear, top right) has visual pickers for **12 board palettes**, **11 piece sets**, **8 piece-colour palettes** (for the
   Classic and Simple sets) and **7 app themes**, plus piece size, coordinates, arrows, eval bar, sliding pieces and
   sounds. *Custom colours* fine-tunes any single colour. Saved in your browser.
 - **Add your own palettes or themes:** edit [`config.js`](config.js). It's commented — copy a block, rename it,
@@ -68,10 +79,12 @@ Keys in Play & analyse: ← → step through moves, Home / End jump to start / e
 | File | What it does |
 |---|---|
 | `config.js` | Themes, palettes, piece sets, defaults — the file to edit |
-| `js/app.js` | Starts everything; settings window; switching tabs |
+| `js/app.js` | Starts everything; the Settings page; moving between pages |
 | `js/analysis.js` | Play & analyse: computer games, clock, review, mistake practice |
 | `js/puzzles.js`, `js/openings.js`, `js/endgames.js`, `js/coords.js` | The trainers |
-| `js/progress.js`, `js/library.js`, `js/store.js` | My games, stats, saving in the browser |
+| `js/home.js`, `js/stats.js` | Home page; Stats (overview, strength report, games, data) |
+| `js/report.js` | Game report and strength report: accuracy, phases, mistake types, rating estimate |
+| `js/library.js`, `js/store.js` | Saving games and progress in the browser |
 | `js/editor.js` | Set up position |
 | `js/board.js`, `js/pieces.js`, `js/piece-classic.js` | The board and piece drawing |
 | `js/engine.js` | Talks to Stockfish |

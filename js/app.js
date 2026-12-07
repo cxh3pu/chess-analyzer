@@ -1,5 +1,5 @@
 // Starts the app: settings and looks, the shared board and engine, and the
-// tabs (Play & analyse, Puzzles, Openings, Endgames, Coordinates, My games).
+// pages (Home, Play, Puzzles, Train, Stats, Settings).
 
 import { THEMES, BOARDS, PIECE_SETS, PIECE_COLORS, DEFAULTS } from "../config.js";
 import { Engine } from "./engine.js";
@@ -7,14 +7,15 @@ import { Board } from "./board.js";
 import { setPieceSet, previewHtml, pieceHtml } from "./pieces.js";
 import { sound } from "./sound.js";
 import { load, save } from "./store.js";
-import { $, $$ } from "./util.js";
+import { $, $$, toast } from "./util.js";
 import { createAnalysis } from "./analysis.js";
 import { createEditor } from "./editor.js";
 import { createPuzzles } from "./puzzles.js";
 import { createOpenings } from "./openings.js";
 import { createEndgames } from "./endgames.js";
 import { createCoords } from "./coords.js";
-import { createProgress } from "./progress.js";
+import { createHome } from "./home.js";
+import { createStats } from "./stats.js";
 
 // Every colour you can fine-tune, grouped by where it comes from
 const COLOR_GROUPS = {
@@ -53,13 +54,16 @@ function applyLook() {
   root.style.setProperty("--piece-size", s.pieceSize / 100);
   document.body.classList.toggle("hide-evalbar", !s.showEvalBar);
   boardEl.classList.toggle("show-coords", s.showCoords);
+  boardEl.classList.toggle("show-dests", s.showDests);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", c.page);
+  renderSoundBtn();
   board.animate = s.animate;
   sound.enabled = s.sound;
   setPieceSet(s.pieces);
   board.render();
 }
 
-// ------------------------------------------------------------------ board, engine, modes
+// ------------------------------------------------------------------ board, engine, pages
 
 const boardEl = $("#board");
 let active = null;
@@ -73,18 +77,31 @@ ctx.engine = new Engine("vendor/stockfish/stockfish-19-lite-single.js");
 
 const modes = {};
 let activeName = null;
+const TRAIN = ["openings", "endgames", "coords"];
+// which top-bar button lights up for each page
+const NAV_OF = { editor: "analysis", openings: "train", endgames: "train", coords: "train" };
 
 ctx.switchMode = (name, args) => {
+  if (name === "train") name = load("lastTrain", "openings");
+  if (!modes[name]) return;
+  if (TRAIN.includes(name)) save("lastTrain", name);
   active?.exit();
   activeName = name;
   active = modes[name];
   document.body.dataset.mode = name;
   for (const p of $$("[data-panel]")) p.hidden = p.dataset.panel !== name;
-  const tabName = name === "editor" ? "analysis" : name;
-  for (const t of $$("#tabs .tab")) t.classList.toggle("active", t.dataset.mode === tabName);
+  const navName = NAV_OF[name] ?? name;
+  for (const b of $$("#nav [data-go]")) b.classList.toggle("active", b.dataset.go === navName);
+  $(".top-actions [data-go=settings]").classList.toggle("active", name === "settings");
   board.setArrows([]);
-  active.enter(args);
+  board.setMarks?.({});
+  active.enter(args ?? {});
+  window.scrollTo({ top: 0 });
+  if (location.hash.slice(1) !== name) history.replaceState(null, "", "#" + name);
 };
+
+// Pages without a board
+const page = (render) => ({ dests: () => [], onMove() {}, enter: render, exit() {} });
 
 modes.analysis = createAnalysis(ctx);
 modes.editor = createEditor(ctx);
@@ -92,11 +109,18 @@ modes.puzzles = createPuzzles(ctx);
 modes.openings = createOpenings(ctx);
 modes.endgames = createEndgames(ctx);
 modes.coords = createCoords(ctx);
-modes.progress = createProgress(ctx);
+modes.home = createHome(ctx, modes.analysis);
+modes.stats = createStats(ctx);
+modes.settings = page(() => fillForm());
 
-$("#tabs").addEventListener("click", (e) => {
-  const mode = e.target.closest(".tab")?.dataset.mode;
-  if (mode && mode !== activeName) ctx.switchMode(mode);
+// Any element with data-go="page" (and optional data-tab) moves there
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-go]");
+  if (!el) return;
+  e.preventDefault();
+  const name = el.dataset.go;
+  if (name === activeName && !el.dataset.tab) return;
+  ctx.switchMode(name, el.dataset.tab ? { tab: el.dataset.tab } : undefined);
 });
 
 document.addEventListener("keydown", (e) => {
@@ -104,7 +128,22 @@ document.addEventListener("keydown", (e) => {
   if (active?.onKey?.(e)) e.preventDefault();
 });
 
-// ------------------------------------------------------------------ settings window
+// Sound on/off in the top bar
+const ICON_ON = `<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+const ICON_OFF = `<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+function renderSoundBtn() {
+  const b = $("#quick-sound");
+  b.innerHTML = ctx.settings.sound ? ICON_ON : ICON_OFF;
+  b.title = ctx.settings.sound ? "Sound is on — tap to mute" : "Sound is off — tap to turn on";
+}
+$("#quick-sound").onclick = () => {
+  ctx.settings.sound = !ctx.settings.sound;
+  ctx.saveSettings();
+  applyLook();
+  toast(ctx.settings.sound ? "Sound on" : "Sound off");
+};
+
+// ------------------------------------------------------------------ settings page
 
 /** Turns any CSS colour into { hex, alpha } so it fits an <input type="color">. */
 function splitColor(css) {
@@ -179,12 +218,8 @@ function fillForm() {
 }
 
 function setupSettings() {
-  const dlg = $("#dlg-settings");
   const form = $("#settings-form");
-  $("#btn-settings").onclick = () => {
-    fillForm();
-    dlg.showModal();
-  };
+  form.addEventListener("submit", (e) => e.preventDefault());
 
   form.addEventListener("click", (e) => {
     const tile = e.target.closest(".tile");
@@ -212,15 +247,21 @@ function setupSettings() {
     applyLook();
   });
 
-  // Engine-related settings take effect once a slider is released
-  form.addEventListener("change", (e) => active?.onSettingsChanged?.(e.target.name));
+  // Pages read the new values when you go back to them; this also tells any
+  // that keep running in the background (e.g. a game in progress)
+  form.addEventListener("change", (e) => {
+    for (const m of Object.values(modes)) m.onSettingsChanged?.(e.target.name);
+    if (e.target.type === "checkbox")
+      toast(`${e.target.closest(".switch-row")?.firstElementChild?.textContent ?? "Setting"}: ${e.target.checked ? "on" : "off"}`);
+  });
 
   $("#btn-reset-settings").onclick = () => {
     ctx.settings = { ...DEFAULTS, custom: {} };
     ctx.saveSettings();
     applyLook();
     fillForm();
-    active?.onSettingsChanged?.("depth");
+    for (const m of Object.values(modes)) m.onSettingsChanged?.("depth");
+    toast("Settings reset to the defaults");
   };
 }
 
@@ -228,4 +269,9 @@ function setupSettings() {
 
 setupSettings();
 applyLook();
-ctx.switchMode("analysis");
+const startPage = location.hash.slice(1);
+ctx.switchMode(modes[startPage] && startPage !== "editor" ? startPage : "home");
+window.addEventListener("hashchange", () => {
+  const name = location.hash.slice(1);
+  if (modes[name] && name !== activeName) ctx.switchMode(name);
+});
