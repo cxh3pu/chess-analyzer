@@ -19,6 +19,7 @@ export function gameRow(g, { remove = false } = {}) {
     g.date,
     `${g.moves} moves`,
     g.level != null ? `level ${g.level}` : "",
+    g.site ? { lichess: "Lichess", chesscom: "Chess.com" }[g.site] : "",
     g.summary ? `${g.summary.acc}% accuracy` : g.you ? "not reviewed" : "",
     g.opening,
   ].filter(Boolean);

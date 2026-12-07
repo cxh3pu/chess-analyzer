@@ -4,7 +4,7 @@
 import { Chess, validateFen } from "../vendor/chess.js";
 import { GameTree } from "./tree.js";
 import { saveGame, getGame, updateProgress } from "./library.js";
-import { moveRecords, gameSummary, gameTakeaways, PHASES, PHASE_NAME } from "./report.js";
+import { moveRecords, gameSummary, gameTakeaways, classifyLine, PHASES, PHASE_NAME } from "./report.js";
 import { gradeMove, GRADES, BAD } from "./judge.js";
 import { BOTS } from "../config.js";
 import { botMove, recordBotResult } from "./bots.js";
@@ -418,22 +418,7 @@ export function createAnalysis(ctx) {
   }
 
   function classify(line) {
-    for (const [i, node] of line.slice(1).entries()) {
-      const before = winPct(node.parent.eval);
-      const after = winPct(node.eval);
-      node.drop = Math.max(0, node.move.color === "w" ? before - after : after - before);
-      const beforeLine = node.parent.eval && { ...node.parent.eval, pv: node.parent.eval.pv ?? (node.parent.best ? [node.parent.best] : []) };
-      const g = gradeMove({
-        fen: node.parent.fen,
-        uci: node.uci,
-        before: beforeLine ? [beforeLine] : [],
-        after: node.eval,
-        book: i < 30 && !!openingAt(node.fen),
-      });
-      // keep the review's own thresholds for the report numbers
-      node.tag =
-        node.drop >= 30 ? "blunder" : node.drop >= 20 ? "mistake" : node.drop >= 10 ? "inaccuracy" : node.uci === node.parent.best && g.tag === "excellent" ? "best" : g.tag;
-    }
+    classifyLine(line, (fen) => !!openingAt(fen));
   }
 
   function accuracy(color) {

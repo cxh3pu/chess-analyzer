@@ -20,6 +20,12 @@
 // App themes: the colours around the board
 // ---------------------------------------------------------------------
 export const THEMES = {
+  navy: { name: "Navy club", page: "#0f1720", panel: "#17222e", text: "#e6edf3", muted: "#8ea0b2", accent: "#4c9ee8" },
+  brass: { name: "Graphite and brass", page: "#17181a", panel: "#202226", text: "#e8e6e3", muted: "#9a9ea6", accent: "#c9a227" },
+  club: { name: "Tournament green", page: "#161a17", panel: "#1f2420", text: "#e8ece6", muted: "#9aa597", accent: "#7fb069" },
+  oxblood: { name: "Oxblood", page: "#1a1616", panel: "#241e1e", text: "#efe8e6", muted: "#a89c99", accent: "#b5523b" },
+  mono: { name: "Monochrome", page: "#121212", panel: "#1c1c1c", text: "#f2f2f2", muted: "#9b9b9b", accent: "#e0e0e0" },
+  ink: { name: "Ink and paper (light)", page: "#f5f4f1", panel: "#ffffff", text: "#1c1e21", muted: "#666b73", accent: "#1f5fbf" },
   espresso: { name: "Espresso", page: "#1f1d1a", panel: "#2a2723", text: "#ece6dc", muted: "#a59d90", accent: "#c8a165" },
   slate: { name: "Slate", page: "#141b22", panel: "#1c2630", text: "#e4ecf2", muted: "#93a4b3", accent: "#5fa8d3" },
   moss: { name: "Moss", page: "#1b1f18", panel: "#262b22", text: "#e9eee2", muted: "#a3ab98", accent: "#8fbf5a" },
@@ -39,6 +45,12 @@ const HL = {
   arrow: "rgba(21, 120, 27, 0.85)",
 };
 export const BOARDS = {
+  steel: { name: "Steel blue", light: "#dfe6ec", dark: "#7f98ad", ...HL, lastMove: "rgba(76, 158, 232, 0.45)", selected: "rgba(20, 70, 130, 0.45)", arrow: "rgba(230, 120, 30, 0.85)" },
+  brasswood: { name: "Light oak", light: "#e9dcc4", dark: "#a47e5b", ...HL, lastMove: "rgba(214, 180, 60, 0.5)", selected: "rgba(150, 110, 20, 0.45)" },
+  clubgreen: { name: "Club green", light: "#ebecd0", dark: "#739552", ...HL, lastMove: "rgba(245, 240, 110, 0.55)", arrow: "rgba(230, 120, 0, 0.85)" },
+  mahogany: { name: "Mahogany", light: "#ecdcc8", dark: "#9a6b4f", ...HL, lastMove: "rgba(220, 170, 80, 0.5)", selected: "rgba(120, 30, 20, 0.4)", arrow: "rgba(40, 100, 60, 0.85)" },
+  grey: { name: "Grey", light: "#d9d9d9", dark: "#7d7d7d", ...HL, lastMove: "rgba(0, 0, 0, 0.18)", selected: "rgba(0, 0, 0, 0.3)", arrow: "rgba(30, 30, 30, 0.75)" },
+  inkboard: { name: "Ink", light: "#f0f0ee", dark: "#8f9aa6", ...HL, lastMove: "rgba(31, 95, 191, 0.3)", selected: "rgba(31, 95, 191, 0.4)", arrow: "rgba(31, 95, 191, 0.8)" },
   wood: { name: "Wood", light: "#f0d9b5", dark: "#b58863", ...HL },
   green: { name: "Tournament green", light: "#eeeed2", dark: "#769656", ...HL, lastMove: "rgba(246, 246, 105, 0.6)", arrow: "rgba(230, 120, 0, 0.85)" },
   blue: { name: "Blue", light: "#dee3e6", dark: "#8ca2ad", ...HL, lastMove: "rgba(155, 199, 0, 0.5)", arrow: "rgba(0, 90, 200, 0.8)" },
@@ -51,6 +63,27 @@ export const BOARDS = {
   newspaper: { name: "Newspaper", light: "#ffffff", dark: "#c9c9c9", ...HL, lastMove: "rgba(255, 200, 0, 0.45)", selected: "rgba(0, 0, 0, 0.18)" },
   candy: { name: "Candy", light: "#fde7f0", dark: "#f39ac2", ...HL, lastMove: "rgba(120, 210, 255, 0.5)", arrow: "rgba(110, 60, 200, 0.8)" },
   forest: { name: "Deep forest", light: "#c8d5b9", dark: "#4a6b3a", ...HL, lastMove: "rgba(255, 220, 100, 0.55)", arrow: "rgba(255, 140, 0, 0.85)" },
+};
+
+// ---------------------------------------------------------------------
+// Palettes: an app theme and a board that belong together. Picking one in
+// Settings sets both.
+// ---------------------------------------------------------------------
+export const PALETTES = {
+  navy: { name: "Navy club", theme: "navy", board: "steel" },
+  brass: { name: "Graphite and brass", theme: "brass", board: "brasswood" },
+  club: { name: "Tournament green", theme: "club", board: "clubgreen" },
+  oxblood: { name: "Oxblood", theme: "oxblood", board: "mahogany" },
+  mono: { name: "Monochrome", theme: "mono", board: "grey" },
+  ink: { name: "Ink and paper", theme: "ink", board: "inkboard" },
+};
+
+// ---------------------------------------------------------------------
+// Fonts. Roboto is stored in vendor/fonts (SIL Open Font Licence).
+// ---------------------------------------------------------------------
+export const FONTS = {
+  roboto: { name: "Roboto", ui: '"Roboto", system-ui, "Segoe UI", sans-serif', mono: '"Roboto Mono", ui-monospace, Consolas, monospace' },
+  system: { name: "System font", ui: 'system-ui, "Segoe UI", Roboto, sans-serif', mono: "ui-monospace, Consolas, monospace" },
 };
 
 // ---------------------------------------------------------------------
@@ -117,8 +150,9 @@ export const BOTS = [
 // in the Settings window; those choices are saved per browser.
 // ---------------------------------------------------------------------
 export const DEFAULTS = {
-  theme: "espresso",
-  board: "wood",
+  theme: "navy",
+  board: "steel",
+  font: "roboto",
   pieces: "classic",
   pieceColors: "standard",
   pieceSize: 90,            // % of the square the pieces fill (50–100)

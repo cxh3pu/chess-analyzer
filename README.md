@@ -10,6 +10,13 @@ Double-click **`START.cmd`**. It opens http://localhost:5180 in your browser. Cl
 (It needs Python, which this machine already has. A plain double-click on `index.html` won't work: browsers block
 the engine when a page is opened straight from a file.)
 
+## Install it on your phone
+
+Open the site on your phone and install it: **Settings → Install on this device → Install the app** (Android and
+Chrome or Edge on a computer). On iPhone or iPad, open it in Safari, tap **Share**, then **Add to Home Screen**.
+It then opens full screen from your home screen and works without a connection: bots, your Rival, puzzles, training,
+analysis and reviews. Online games still need one. Updates arrive by themselves the next time it opens online.
+
 ## What's in it
 
 The top bar (a bottom bar on phones) has five places: **Home**, **Play**, **Puzzles**, **Train** and **Stats**,
@@ -125,7 +132,10 @@ the top of the panel; Train remembers the last one you used.
 - **Strength report** — reads your last 50 reviewed games against the computer and your puzzle results: your
   strengths, your weaknesses (weakest phase, blunders, hanging pieces, missed wins, missed mates, king safety,
   converting won positions), puzzle themes you're good and bad at, and buttons that start the right practice.
-- **Games** — every saved game, filter by won / lost / drawn / not reviewed; open, review or delete.
+- **Games** — every saved game, filter by won / lost / drawn / imported / not reviewed; open, review or delete.
+  **Import your online games** brings in your last 10 to 100 games from Lichess or Chess.com by username and reviews
+  them, so the strength report, your Rival and Train → Mistakes learn from how you really play. Your username goes
+  to the site you pick (Lichess is run from France, Chess.com from the USA), the same as visiting it.
 - **Data** — back up everything, restore a backup, download all games as PGN, reset puzzles / training, delete games.
 
 Everything is stored in your browser on that device. Use **Stats → Data → Download backup** to move it.
@@ -145,8 +155,10 @@ pop-ups. Plus computer strength, think time, clock, engine depth, and all the lo
 
 ## Change the look
 
-- **Settings** (gear, top right) has visual pickers for **12 board palettes**, **11 piece sets**, **8 piece-colour palettes** (for the
-  Classic and Simple sets) and **7 app themes**, plus piece size, coordinates, arrows, eval bar, sliding pieces and
+- **Settings** (gear, top right) has **6 palettes** that set the app and board together (Navy club, the default;
+  Graphite and brass; Tournament green; Oxblood; Monochrome; Ink and paper), a **font** choice (Roboto or your
+  system font), and separate pickers for **18 board palettes**, **11 piece sets**, **8 piece-colour palettes** (for the
+  Classic and Simple sets) and **13 app themes**, plus piece size, coordinates, arrows, eval bar, sliding pieces and
   sounds. *Custom colours* fine-tunes any single colour. Saved in your browser.
 - **Add your own palettes or themes:** edit [`config.js`](config.js). It's commented — copy a block, rename it,
   change the colours, save, refresh. Default settings are at the bottom of the same file.
@@ -204,6 +216,7 @@ Everything here is free to use. If you **publish** the app, keep these notices:
 |---|---|---|
 | Stockfish 19 Lite and Full (`vendor/stockfish/`) | GPL-3.0 | Keep `Copying.txt`; link to https://github.com/nmrugg/stockfish.js for the source |
 | Lozza 11 (`vendor/lozza/`) | Free to use ("use as you like") | Keep `vendor/lozza/LICENCE.txt`; the author asks for an email if you use it |
+| Roboto and Roboto Mono (`vendor/fonts/`) | SIL Open Font Licence 1.1 | Keep `vendor/fonts/LICENCE-roboto.txt` |
 | chess.js | BSD-2-Clause | Keep `vendor/chess.js.LICENSE.txt` |
 | Classic pieces (cburnett), Merida | GPLv2+ | Credit Colin M.L. Burnett / Armando Hernandez Marroquin |
 | Chessnut pieces | Apache 2.0 | Credit Alexis Luengas |

@@ -1,7 +1,7 @@
 // Starts the app: settings and looks, the shared board and engine, and the
 // pages (Home, Play, Puzzles, Train, Stats, Settings).
 
-import { THEMES, BOARDS, PIECE_SETS, PIECE_COLORS, DEFAULTS, ENGINES, TURN_URL } from "../config.js";
+import { THEMES, BOARDS, PALETTES, FONTS, PIECE_SETS, PIECE_COLORS, DEFAULTS, ENGINES, TURN_URL } from "../config.js";
 import { setRelaySource, testRelay } from "./net.js";
 import { Engine } from "./engine.js";
 import { Board } from "./board.js";
@@ -46,6 +46,13 @@ if (!THEMES[ctx.settings.theme]) ctx.settings.theme = DEFAULTS.theme;
 if (!BOARDS[ctx.settings.board]) ctx.settings.board = DEFAULTS.board;
 if (!PIECE_SETS[ctx.settings.pieces]) ctx.settings.pieces = DEFAULTS.pieces;
 if (!PIECE_COLORS[ctx.settings.pieceColors]) ctx.settings.pieceColors = DEFAULTS.pieceColors;
+if (!FONTS[ctx.settings.font]) ctx.settings.font = DEFAULTS.font;
+// December 2026 restyle: move everyone onto the Navy club palette and Roboto once
+if (ctx.settings.lookVersion !== 1) {
+  Object.assign(ctx.settings, { theme: "navy", board: "steel", font: "roboto", lookVersion: 1 });
+  for (const k of [...Object.keys(COLOR_GROUPS.theme), ...Object.keys(COLOR_GROUPS.board)]) delete ctx.settings.custom[k];
+  ctx.saveSettings();
+}
 
 function colors() {
   const s = ctx.settings;
@@ -59,6 +66,8 @@ function applyLook() {
   for (const group of Object.values(COLOR_GROUPS))
     for (const key of Object.keys(group)) root.style.setProperty(PIECE_VAR[key] ?? `--${key}`, c[key]);
   root.style.setProperty("--piece-size", s.pieceSize / 100);
+  root.style.setProperty("--font-ui", FONTS[s.font].ui);
+  root.style.setProperty("--font-mono", FONTS[s.font].mono);
   document.body.classList.toggle("hide-evalbar", !s.showEvalBar);
   boardEl.classList.toggle("show-coords", s.showCoords);
   boardEl.classList.toggle("show-dests", s.showDests);
@@ -207,6 +216,59 @@ function renderSoundBtn() {
   b.innerHTML = ctx.settings.sound ? ICON_ON : ICON_OFF;
   b.title = ctx.settings.sound ? "Sound on. Tap to mute." : "Sound off. Tap to turn on.";
 }
+// ------------------------------------------------------------------ install and offline
+
+let installPrompt = null;
+const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+function renderInstall() {
+  const can = !!installPrompt && !standalone();
+  $("#btn-install").hidden = !can;
+  $("#home-install").hidden = !can;
+  const steps = $("#install-steps");
+  if (standalone()) {
+    $("#install-text").textContent = "Installed. You're using the app version.";
+    steps.hidden = true;
+  } else if (!can) {
+    steps.hidden = false;
+    steps.textContent = isIos
+      ? "On iPhone or iPad: open this page in Safari, tap the Share button, then Add to Home Screen."
+      : "Open your browser's menu and choose Install app or Add to Home screen. In Chrome on a computer, use the install icon at the right of the address bar.";
+  } else steps.hidden = true;
+}
+async function install() {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  const { outcome } = await installPrompt.userChoice;
+  installPrompt = null;
+  renderInstall();
+  if (outcome === "accepted") toast("Installing. Look for Chess on your home screen.");
+}
+addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  renderInstall();
+});
+addEventListener("appinstalled", () => {
+  installPrompt = null;
+  renderInstall();
+});
+$("#btn-install").onclick = install;
+$("#home-install").onclick = install;
+renderInstall();
+
+function renderOffline(text) {
+  $("#offline-status").textContent = text;
+}
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  navigator.serviceWorker
+    .register("sw.js")
+    .then(() => navigator.serviceWorker.ready)
+    .then(() => renderOffline("Saved for offline use."))
+    .catch(() => renderOffline("Offline copy unavailable in this browser."));
+} else renderOffline("This browser can't keep an offline copy.");
+addEventListener("offline", () => toast("You're offline. Everything except online games still works."));
+
 // Blindfold on/off in the top bar, and hold-to-peek
 const ICON_EYE = `<svg viewBox="0 0 24 24"><path d="M12 5C6.5 5 2.7 9.4 1.5 12c1.2 2.6 5 7 10.5 7s9.3-4.4 10.5-7C21.3 9.4 17.5 5 12 5zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8z"/></svg>`;
 const ICON_BLIND = `<svg viewBox="0 0 24 24"><path d="M3 9c2 3 5.2 5 9 5s7-2 9-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M6 13.5L4.5 16M12 14v3M18 13.5l1.5 2.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
@@ -359,6 +421,17 @@ function clearCustom(group) {
 
 function renderGalleries() {
   const s = ctx.settings;
+  $("#gallery-palettes").innerHTML = Object.entries(PALETTES)
+    .map(([k, p]) => {
+      const t = THEMES[p.theme];
+      const b = BOARDS[p.board];
+      const on = s.theme === p.theme && s.board === p.board;
+      return `<button type="button" class="tile ${on ? "active" : ""}" data-set="palette" data-key="${k}">
+        <span class="palette-preview" style="background:${t.page}"><span class="mini-board" style="--l:${b.light};--d:${b.dark}">${"<i></i>".repeat(16)}</span>
+        <span class="pp-side"><i style="background:${t.text}"></i><i style="background:${t.muted}"></i><i style="background:${t.accent}"></i></span></span>
+        <span class="tile-name">${p.name}</span></button>`;
+    })
+    .join("");
   $("#gallery-boards").innerHTML = Object.entries(BOARDS)
     .map(
       ([k, b]) => `<button type="button" class="tile ${s.board === k ? "active" : ""}" data-set="board" data-key="${k}">
@@ -405,6 +478,7 @@ function renderPickers() {
 
 function fillForm() {
   const form = $("#settings-form");
+  if (!$("#set-font").options.length) $("#set-font").innerHTML = Object.entries(FONTS).map(([k, f]) => `<option value="${k}">${f.name}</option>`).join("");
   for (const el of form.elements) {
     if (!el.name || !(el.name in ctx.settings)) continue;
     if (el.type === "checkbox") el.checked = ctx.settings[el.name];
@@ -423,6 +497,17 @@ function setupSettings() {
   form.addEventListener("click", (e) => {
     const tile = e.target.closest(".tile");
     if (!tile) return;
+    if (tile.dataset.set === "palette") {
+      const p = PALETTES[tile.dataset.key];
+      clearCustom("theme");
+      clearCustom("board");
+      Object.assign(ctx.settings, { theme: p.theme, board: p.board });
+      ctx.saveSettings();
+      applyLook();
+      renderGalleries();
+      renderPickers();
+      return;
+    }
     const group = { board: "board", pieceColors: "pieces", theme: "theme" }[tile.dataset.set];
     if (group) clearCustom(group);
     ctx.settings[tile.dataset.set] = tile.dataset.key;

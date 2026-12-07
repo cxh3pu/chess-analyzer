@@ -7,6 +7,31 @@
 
 import { Chess } from "../vendor/chess.js";
 import { winPct, evalScore, uciToMove } from "./util.js";
+import { gradeMove } from "./judge.js";
+
+/**
+ * Grades each move of a main line whose nodes already carry eval and best
+ * (from a review): sets node.drop (winning chances lost) and node.tag.
+ * isBook(fen) says whether a position is a known opening position.
+ */
+export function classifyLine(line, isBook = () => false) {
+  for (const [i, node] of line.slice(1).entries()) {
+    const before = winPct(node.parent.eval);
+    const after = winPct(node.eval);
+    node.drop = Math.max(0, node.move.color === "w" ? before - after : after - before);
+    const beforeLine = node.parent.eval && { ...node.parent.eval, pv: node.parent.eval.pv ?? (node.parent.best ? [node.parent.best] : []) };
+    const g = gradeMove({
+      fen: node.parent.fen,
+      uci: node.uci,
+      before: beforeLine ? [beforeLine] : [],
+      after: node.eval,
+      book: i < 30 && isBook(node.fen),
+    });
+    // keep the review's own thresholds for the report numbers
+    node.tag =
+      node.drop >= 30 ? "blunder" : node.drop >= 20 ? "mistake" : node.drop >= 10 ? "inaccuracy" : node.uci === node.parent.best && g.tag === "excellent" ? "best" : g.tag;
+  }
+}
 
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 export const PHASES = ["opening", "middlegame", "endgame"];

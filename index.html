@@ -3,12 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#1f1d1a">
+  <meta name="theme-color" content="#0f1720">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Chess">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <title>Chess Analyzer</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=c8f559c8">
+  <link rel="stylesheet" href="styles.css?v=e4b3bf9f">
   <!-- stamp:start (written by stamp.py — don't edit by hand) -->
-  <script type="importmap">{"imports": {"./config.js": "./config.js?v=ccf06bab", "./vendor/chess.js": "./vendor/chess.js?v=802443be", "./js/analysis.js": "./js/analysis.js?v=9bd86f9c", "./js/app.js": "./js/app.js?v=a0cd7547", "./js/bank.js": "./js/bank.js?v=8c97c3d0", "./js/board.js": "./js/board.js?v=2f5abc2b", "./js/bots.js": "./js/bots.js?v=2e9d70b6", "./js/coach.js": "./js/coach.js?v=1f2c5a4b", "./js/coords.js": "./js/coords.js?v=7ac4ef6d", "./js/editor.js": "./js/editor.js?v=8660f735", "./js/endgames.js": "./js/endgames.js?v=0d1ed9b7", "./js/engine.js": "./js/engine.js?v=6d510a86", "./js/home.js": "./js/home.js?v=829b6d4f", "./js/judge.js": "./js/judge.js?v=66c83e21", "./js/library.js": "./js/library.js?v=9f9b107a", "./js/net.js": "./js/net.js?v=e8a35ab5", "./js/online.js": "./js/online.js?v=baedbef2", "./js/openings.js": "./js/openings.js?v=d240a8e2", "./js/piece-classic.js": "./js/piece-classic.js?v=726fb62a", "./js/pieces.js": "./js/pieces.js?v=1ed80629", "./js/puzzles.js": "./js/puzzles.js?v=c9f063ba", "./js/report.js": "./js/report.js?v=9f521131", "./js/review.js": "./js/review.js?v=5357907b", "./js/rival.js": "./js/rival.js?v=28f33479", "./js/sound.js": "./js/sound.js?v=c890aa06", "./js/stats.js": "./js/stats.js?v=66bdcd91", "./js/store.js": "./js/store.js?v=c73f29a5", "./js/tree.js": "./js/tree.js?v=9038de35", "./js/util.js": "./js/util.js?v=eea3e74a", "./js/voice.js": "./js/voice.js?v=5b4fc52d"}}</script>
+  <script type="importmap">{"imports": {"./config.js": "./config.js?v=4b7c0e9f", "./vendor/chess.js": "./vendor/chess.js?v=802443be", "./js/analysis.js": "./js/analysis.js?v=05d7b0bd", "./js/app.js": "./js/app.js?v=2876ccd3", "./js/bank.js": "./js/bank.js?v=8c97c3d0", "./js/board.js": "./js/board.js?v=2f5abc2b", "./js/bots.js": "./js/bots.js?v=2e9d70b6", "./js/coach.js": "./js/coach.js?v=1f2c5a4b", "./js/coords.js": "./js/coords.js?v=7ac4ef6d", "./js/editor.js": "./js/editor.js?v=8660f735", "./js/endgames.js": "./js/endgames.js?v=0d1ed9b7", "./js/engine.js": "./js/engine.js?v=6d510a86", "./js/home.js": "./js/home.js?v=1fcd3112", "./js/import.js": "./js/import.js?v=1beb4c31", "./js/judge.js": "./js/judge.js?v=66c83e21", "./js/library.js": "./js/library.js?v=9f9b107a", "./js/net.js": "./js/net.js?v=e8a35ab5", "./js/online.js": "./js/online.js?v=baedbef2", "./js/openings.js": "./js/openings.js?v=d240a8e2", "./js/piece-classic.js": "./js/piece-classic.js?v=726fb62a", "./js/pieces.js": "./js/pieces.js?v=1ed80629", "./js/puzzles.js": "./js/puzzles.js?v=c9f063ba", "./js/report.js": "./js/report.js?v=fd28305e", "./js/review.js": "./js/review.js?v=5357907b", "./js/rival.js": "./js/rival.js?v=28f33479", "./js/sound.js": "./js/sound.js?v=c890aa06", "./js/stats.js": "./js/stats.js?v=170ad11f", "./js/store.js": "./js/store.js?v=c73f29a5", "./js/tree.js": "./js/tree.js?v=9038de35", "./js/util.js": "./js/util.js?v=eea3e74a", "./js/voice.js": "./js/voice.js?v=5b4fc52d"}}</script>
   <!-- stamp:end -->
 </head>
 <body data-mode="home">
@@ -180,6 +185,7 @@
             <button class="btn" id="home-blind">Blindfold game</button>
             <button class="btn" id="home-new">Choose settings…</button>
             <button class="btn" id="home-resume" hidden>Resume game</button>
+            <button class="btn" id="home-install" hidden>Install the app</button>
           </div>
         </article>
         <article class="home-card">
@@ -226,6 +232,7 @@
             <button id="btn-new">New game…</button>
             <button id="btn-new-blind">Blindfold game…</button>
             <button id="btn-import">Import PGN / FEN…</button>
+            <button data-go="stats" data-tab="games">Import from Lichess or Chess.com</button>
             <button id="btn-export">Export or save…</button>
             <button id="btn-editor">Set up a position</button>
             <button id="btn-play-here">Play the computer from here</button>
@@ -514,10 +521,23 @@
         <div id="st-report"></div>
       </div>
       <div data-stats="games" hidden>
+        <article class="card" id="imp-card">
+          <h3>Import your online games</h3>
+          <p class="muted small">Bring in your games from Lichess or Chess.com. Each one is reviewed here, so your strength report, your Rival and your mistake bank learn from how you really play.</p>
+          <form class="row" id="imp-form" autocomplete="off">
+            <label class="stack">Site <select id="imp-site"><option value="lichess">Lichess</option><option value="chesscom">Chess.com</option></select></label>
+            <label class="stack">Your username <input id="imp-user" type="text" spellcheck="false" autocapitalize="off" maxlength="30" placeholder="username"></label>
+            <label class="stack">How many <select id="imp-max"><option value="10">Last 10</option><option value="25" selected>Last 25</option><option value="50">Last 50</option><option value="100">Last 100</option></select></label>
+          </form>
+          <div class="row"><button class="btn primary" id="imp-go">Import games</button><button class="btn" id="imp-review" hidden>Review imported games</button><button class="btn" id="imp-stop" hidden>Stop</button></div>
+          <p class="small" id="imp-status" aria-live="polite"></p>
+          <p class="muted small">Your username goes to the site you pick (Lichess is run from France, Chess.com from the USA), the same as visiting it. The games are kept only in this browser.</p>
+        </article>
         <div class="row tight">
           <select id="st-filter">
             <option value="all">All games</option>
             <option value="cpu">Against the computer</option>
+            <option value="imported">Imported</option>
             <option value="win">Wins</option>
             <option value="loss">Losses</option>
             <option value="draw">Draws</option>
@@ -555,6 +575,13 @@
     <!-- ============================================================ SETTINGS -->
     <section class="page" data-panel="settings" hidden>
       <form id="settings-form" onsubmit="return false">
+        <article class="card" id="install-card">
+          <h3>Install on this device</h3>
+          <p class="muted small" id="install-text">Put the app on your home screen. It opens full screen and works without a connection: bots, puzzles, training and analysis. Online games still need one.</p>
+          <div class="row"><button type="button" class="btn primary" id="btn-install" hidden>Install the app</button></div>
+          <p class="small" id="install-steps" hidden></p>
+          <p class="muted small" id="offline-status"></p>
+        </article>
         <div class="settings-cols">
           <article class="card">
             <h3>Sound &amp; motion</h3>
@@ -624,6 +651,9 @@
         </div>
 
         <article class="card">
+          <h3>Palette <span class="muted small">(app and board together)</span></h3>
+          <div id="gallery-palettes" class="gallery"></div>
+          <label class="stack">Font <select name="font" id="set-font"></select></label>
           <h3>Board colours</h3>
           <div id="gallery-boards" class="gallery"></div>
           <h3>Pieces</h3>
@@ -729,6 +759,6 @@
       document.body.appendChild(d);
     }, true);
   </script>
-  <script type="module" src="js/app.js?v=a0cd7547"></script>
+  <script type="module" src="js/app.js?v=2876ccd3"></script>
 </body>
 </html>

@@ -8,6 +8,8 @@ import { ENDGAMES } from "./endgames.js";
 import { nice } from "./puzzles.js";
 import { gameRow, outcomeOf } from "./home.js";
 import { $, $$, download, toast } from "./util.js";
+import { fetchGames, saveImported, unreviewedImports, reviewGame, SITES } from "./import.js";
+import { load, save as saveKey } from "./store.js";
 
 const DAY = 86400000;
 const dayKey = (d) => new Date(d).toDateString();
@@ -188,11 +190,101 @@ export function createStats(ctx) {
   function renderGames() {
     const f = $("#st-filter").value;
     const games = listGames().filter((g) =>
-      f === "all" ? true : f === "cpu" ? g.you : f === "unreviewed" ? g.you && !g.summary : outcomeOf(g) === f,
+      f === "all" ? true : f === "cpu" ? g.you && !g.site : f === "imported" ? !!g.site : f === "unreviewed" ? g.you && !g.summary : outcomeOf(g) === f,
     );
     $("#st-games").innerHTML = games.map((g) => gameRow(g, { remove: true })).join("") || `<p class="muted">No games here.</p>`;
   }
   $("#st-filter").onchange = renderGames;
+
+  // ---------------------------------------------------------------- import from Lichess / Chess.com
+
+  const last = load("importFrom", null);
+  if (last) {
+    $("#imp-site").value = last.site;
+    $("#imp-user").value = last.user;
+  }
+  let batch = null;
+  const impStatus = (t) => ($("#imp-status").textContent = t);
+  function renderImport() {
+    const n = unreviewedImports().length;
+    $("#imp-review").hidden = !n || !!batch;
+    $("#imp-review").textContent = `Review ${n} imported game${n === 1 ? "" : "s"}`;
+    $("#imp-stop").hidden = !batch;
+    $("#imp-go").disabled = !!batch;
+  }
+  const ERRORS = {
+    "bad-user": () => "Usernames only use letters, numbers, - and _.",
+    "not-found": (site, user) => `There's no ${SITES[site]} player called ${user}.`,
+    busy: (site) => `${SITES[site]} is busy. Try again in a minute.`,
+    failed: (site) => `${SITES[site]} didn't send the games. Try again later.`,
+    network: (site) => `Couldn't reach ${SITES[site]}. Check your connection.`,
+  };
+  $("#imp-form").onsubmit = (e) => {
+    e.preventDefault();
+    $("#imp-go").click();
+  };
+  $("#imp-go").onclick = async () => {
+    const site = $("#imp-site").value;
+    const user = $("#imp-user").value.trim();
+    if (!user) return impStatus("Enter your username first.");
+    impStatus(`Fetching your games from ${SITES[site]}…`);
+    $("#imp-go").disabled = true;
+    try {
+      const items = await fetchGames(site, user, Number($("#imp-max").value));
+      saveKey("importFrom", { site, user });
+      const r = saveImported(site, user, items);
+      renderGames();
+      if (!items.length) impStatus(`No standard games found for ${user} on ${SITES[site]}.`);
+      else {
+        const extra = [r.skipped && `${r.skipped} already here`, r.bad && `${r.bad} skipped (too short or unreadable)`].filter(Boolean).join(", ");
+        impStatus(`Imported ${r.added} game${r.added === 1 ? "" : "s"}${extra ? ` (${extra})` : ""}.`);
+        if (unreviewedImports().length) return reviewImported();
+      }
+    } catch (err) {
+      impStatus((ERRORS[err.message] ?? ERRORS.network)(site, user));
+    } finally {
+      $("#imp-go").disabled = !!batch;
+    }
+    renderImport();
+  };
+
+  async function reviewImported() {
+    const games = unreviewedImports();
+    if (!games.length || batch) return renderImport();
+    batch = { stop: false };
+    renderImport();
+    const depth = Math.min(ctx.settings.reviewDepth, 12);
+    let done = 0, mistakes = 0, paused = false;
+    for (const g of games) {
+      if (batch.stop) break;
+      const r = await reviewGame(ctx.engine, g.id, depth, (i, n) =>
+        impStatus(`Reviewing game ${done + 1} of ${games.length} (move ${Math.ceil(i / 2)} of ${Math.ceil(n / 2)}). You can keep using the app.`),
+      );
+      if (!r) {
+        paused = true;
+        break;
+      }
+      done++;
+      mistakes += r.added;
+      if (document.body.dataset.mode === "stats" && tab === "games") renderGames();
+    }
+    const left = unreviewedImports().length;
+    const stopped = batch.stop;
+    batch = null;
+    if (stopped) paused = false;
+    impStatus(
+      `Reviewed ${done} game${done === 1 ? "" : "s"}` +
+        (mistakes ? `. ${mistakes} mistake${mistakes === 1 ? "" : "s"} added to Train → Mistakes` : "") +
+        (left ? `. ${left} still to review${paused ? ": the engine was needed elsewhere" : ""}. Press Review to carry on.` : ". Your strength report now includes them."),
+    );
+    renderImport();
+  }
+  $("#imp-review").onclick = reviewImported;
+  $("#imp-stop").onclick = () => {
+    if (!batch) return;
+    batch.stop = true;
+    ctx.engine.stop();
+  };
   $("#st-games").addEventListener("click", (e) => {
     const b = e.target.closest("[data-act]");
     const id = e.target.closest(".game-row")?.dataset.id;
@@ -274,6 +366,7 @@ export function createStats(ctx) {
     onMove() {},
     enter(args = {}) {
       showTab(args.tab ?? "overview");
+      renderImport();
     },
     exit() {},
   };
