@@ -454,3 +454,10 @@ legend { padding: 0 4px; font-weight: 600; }
 .board.peek .sq .piece { opacity: 1 !important; }
 .peek-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; font-size: 13px; color: var(--muted); }
 #btn-peek { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+
+.voice-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; width: 100%; }
+#type-move { width: 170px; padding: 6px 10px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--text) 20%, transparent);
+  background: var(--panel); color: var(--text); font: inherit; }
+#voice-heard { flex-basis: 100%; text-align: center; min-height: 1.2em; }
+#btn-voice.listening { background: #c0392b; color: #fff; border-color: #c0392b; animation: mic-pulse 1.4s ease-in-out infinite; }
+@keyframes mic-pulse { 50% { box-shadow: 0 0 0 6px rgb(192 57 43 / .25); } }

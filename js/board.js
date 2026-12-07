@@ -71,6 +71,7 @@ export class Board {
    * animate: slide the piece of lastMove into place
    */
   setPosition(fen, { lastMove = null, check = null, animate = false } = {}) {
+    const prev = new Map(this.pieces);
     this.pieces.clear();
     const rows = fen.split(" ")[0].split("/");
     rows.forEach((row, r) => {
@@ -92,6 +93,24 @@ export class Board {
     this.badgesEl.innerHTML = "";
     this.render();
     if (animate && this.animate && lastMove && !this.lastWasDrag) this.#slide(lastMove.from, lastMove.to);
+    // a real move was just played: tell whoever wants to read it aloud
+    if (animate && lastMove && this.onMovePlayed) {
+      const moved = this.pieces.get(lastMove.to);
+      const before = prev.get(lastMove.from);
+      if (moved && before && before.color === moved.color) {
+        const fileJump = Math.abs(lastMove.from.charCodeAt(0) - lastMove.to.charCodeAt(0));
+        this.onMovePlayed({
+          color: moved.color,
+          type: before.type,
+          to: lastMove.to,
+          capture: prev.has(lastMove.to) || (before.type === "p" && fileJump === 1),
+          castle: before.type === "k" && fileJump === 2 ? (lastMove.to[0] === "g" ? "k" : "q") : null,
+          promo: before.type === "p" && moved.type !== "p" ? moved.type : null,
+          check: !!check,
+          mate: false,
+        });
+      }
+    }
     this.lastWasDrag = false;
   }
 
@@ -249,6 +268,20 @@ export class Board {
   #squareAt(x, y) {
     const el = document.elementFromPoint(x, y)?.closest?.(".sq");
     return el && this.squaresEl.contains(el) ? el.dataset.square : null;
+  }
+
+  /** Every move the current page would accept now: [{ from, to, type, promo }]. */
+  candidates() {
+    const out = [];
+    for (const [sq, piece] of this.pieces)
+      for (const to of this.opts.dests(sq))
+        out.push({ from: sq, to, type: piece.type, promo: piece.type === "p" && (to[1] === "8" || to[1] === "1") });
+    return out;
+  }
+
+  /** Makes a move as if the user had played it on the board (used by voice and typed moves). */
+  userMove(from, to) {
+    return this.#tryMove(from, to);
   }
 
   #tryMove(from, to) {

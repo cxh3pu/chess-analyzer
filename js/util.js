@@ -77,7 +77,16 @@ let promoOpen = false;
 export const isPromoOpen = () => promoOpen;
 
 /** Asks which piece to promote to. Resolves to "q" | "r" | "b" | "n", or null if cancelled. */
+let nextPromotion = null;
+/** The next promotion is already decided (e.g. said by voice): skip the picker once. */
+export const setNextPromotion = (p) => (nextPromotion = p);
+
 export function pickPromotion(color) {
+  if (nextPromotion) {
+    const p = nextPromotion;
+    nextPromotion = null;
+    return Promise.resolve(p);
+  }
   return new Promise((resolve) => {
     const el = $("#promotion");
     promoOpen = true;

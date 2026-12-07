@@ -5,9 +5,10 @@ import { THEMES, BOARDS, PIECE_SETS, PIECE_COLORS, DEFAULTS } from "../config.js
 import { Engine } from "./engine.js";
 import { Board } from "./board.js";
 import { setPieceSet, previewHtml, pieceHtml } from "./pieces.js";
-import { sound } from "./sound.js";
+import { sound, play } from "./sound.js";
 import { load, save } from "./store.js";
-import { $, $$, toast } from "./util.js";
+import { $, $$, toast, setNextPromotion } from "./util.js";
+import { matchAny, describe, createListener, canListen, canSpeak, speakMove, isSpeaking } from "./voice.js";
 import { createAnalysis } from "./analysis.js";
 import { createEditor } from "./editor.js";
 import { createPuzzles } from "./puzzles.js";
@@ -60,6 +61,7 @@ function applyLook() {
   boardEl.classList.toggle("blind-all", blind === "all");
   boardEl.classList.toggle("blind-theirs", blind === "theirs");
   $("#peek-bar").hidden = blind === "off";
+  if (blind === "off" && typeof listener !== "undefined" && listener.on) listener.stop();
   $("#blind-label").textContent = blind === "all" ? "Blindfold: all hidden" : "Blindfold: opponent hidden";
   renderBlindBtn();
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", c.page);
@@ -185,6 +187,60 @@ document.addEventListener("keydown", (e) => {
   }
 });
 document.addEventListener("keyup", (e) => e.code === "Space" && peek(false));
+
+// ------------------------------------------------------------------ voice and typed moves (blindfold)
+
+const blindOn = () => ctx.settings.blindfold && ctx.settings.blindfold !== "off";
+const heard = (html) => ($("#voice-heard").innerHTML = html);
+
+function playSpoken(alternatives) {
+  if (!alternatives.length || !alternatives[0].trim()) return;
+  const cands = board.candidates();
+  if (!cands.length) return heard(`Heard “${alternatives[0]}” — it isn't your move right now.`);
+  const r = matchAny(alternatives, cands);
+  if (r.move) {
+    heard(`✓ ${r.heard}`);
+    if (r.move.promotion) setNextPromotion(r.move.promotion);
+    board.userMove(r.move.from, r.move.to);
+    return true;
+  }
+  if (r.ambiguous) {
+    heard(`“${r.heard}” — which one? ${r.ambiguous.map(describe).join(" or ")}. Say the starting square too, e.g. “knight b1 c3”.`);
+    return false;
+  }
+  heard(`Didn't find a legal move in “${r.heard}”. Try “e4”, “knight f3”, “castle”.`);
+  play("bad");
+  return false;
+}
+
+const listener = createListener({
+  onHeard: playSpoken,
+  isBusy: isSpeaking,
+  onState(state) {
+    const b = $("#btn-voice");
+    b.classList.toggle("listening", state === "listening");
+    b.textContent = state === "listening" ? "🎤 Listening… tap to stop" : "🎤 Speak moves";
+    if (state === "error:not-allowed" || state === "error:service-not-allowed") heard("The browser blocked the microphone. Allow it in the site settings (the icon beside the address) and try again.");
+    else if (state === "error:network") heard("Speech recognition needs an internet connection.");
+    else if (state.startsWith("error:")) heard(`Speech recognition stopped (${state.slice(6)}).`);
+  },
+});
+$("#btn-voice").hidden = !canListen;
+$("#btn-voice").onclick = () => {
+  if (listener.on) return listener.stop();
+  heard("Say a move: “e4”, “knight f3”, “bishop takes c6”, “castle”…");
+  listener.start();
+};
+$("#type-move-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const input = $("#type-move");
+  if (playSpoken([input.value])) input.value = "";
+});
+board.onMovePlayed = (info) => {
+  if (!blindOn() || !ctx.settings.speakMoves || !canSpeak || !ctx.settings.sound) return;
+  if (info.color === board.orientation) return; // your own move: you know it
+  speakMove(info);
+};
 
 $("#quick-sound").onclick = () => {
   ctx.settings.sound = !ctx.settings.sound;

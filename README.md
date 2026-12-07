@@ -40,6 +40,13 @@ The pieces are still there: tap a square to pick up what's on it (it appears whi
 to move. The last move and checks stay highlighted. **Hold to peek** under the board (or hold the space bar)
 shows everything for a moment. Works in every mode — games, coach, puzzles, openings, endgames.
 
+**Voice moves:** tap **🎤 Speak moves** under the board and just say your moves — "e4", "knight f3", "bishop takes
+c6", "castle", "queenside castle", "e8 queen". The mic stays on until you tap it again. If two pieces can reach the
+same square it asks which one ("knight b1 c3"). You can also **type** moves the same way (e4, Nf3, O-O). With
+*Read the opponent's moves aloud* (Settings → Board) the computer says its moves, so you can play without looking.
+Speech recognition is the browser's own: in Chrome and Edge your voice is sent to Google or Microsoft to be turned
+into text, only while the mic is on. Firefox doesn't support it; typing works everywhere.
+
 ### Coach game and Best-move challenge
 Open them from **Home → Learn by playing** or **Play → ⋯**.
 
@@ -110,6 +117,7 @@ pop-ups. Plus computer strength, think time, clock, engine depth, and all the lo
 | `js/analysis.js` | Play & analyse: computer games, clock, review, mistake practice |
 | `js/puzzles.js`, `js/openings.js`, `js/endgames.js`, `js/coords.js` | The trainers |
 | `js/home.js`, `js/stats.js` | Home page; Stats (overview, strength report, games, data) |
+| `js/voice.js` | Voice and typed moves, reading moves aloud |
 | `js/judge.js`, `js/coach.js` | Move grades and explanations; Coach game and Best-move challenge |
 | `js/report.js` | Game report and strength report: accuracy, phases, mistake types, rating estimate |
 | `js/library.js`, `js/store.js` | Saving games and progress in the browser |

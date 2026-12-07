@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1f1d1a">
   <title>Chess Analyzer</title>
-  <link rel="stylesheet" href="styles.css?v=35e2aa37">
+  <link rel="stylesheet" href="styles.css?v=d7c58b99">
   <!-- stamp:start (written by stamp.py — don't edit by hand) -->
-  <script type="importmap">{"imports": {"./config.js": "./config.js?v=8be41189", "./vendor/chess.js": "./vendor/chess.js?v=802443be", "./js/analysis.js": "./js/analysis.js?v=9e56f127", "./js/app.js": "./js/app.js?v=7887bd73", "./js/board.js": "./js/board.js?v=93c9addb", "./js/coach.js": "./js/coach.js?v=a2611fcb", "./js/coords.js": "./js/coords.js?v=08e2c13e", "./js/editor.js": "./js/editor.js?v=8660f735", "./js/endgames.js": "./js/endgames.js?v=0d1ed9b7", "./js/engine.js": "./js/engine.js?v=2a89c864", "./js/home.js": "./js/home.js?v=fe205e53", "./js/judge.js": "./js/judge.js?v=0ff7ef8a", "./js/library.js": "./js/library.js?v=e3923676", "./js/openings.js": "./js/openings.js?v=d240a8e2", "./js/piece-classic.js": "./js/piece-classic.js?v=726fb62a", "./js/pieces.js": "./js/pieces.js?v=1ed80629", "./js/puzzles.js": "./js/puzzles.js?v=c9f063ba", "./js/report.js": "./js/report.js?v=9f521131", "./js/sound.js": "./js/sound.js?v=c890aa06", "./js/stats.js": "./js/stats.js?v=15e35e58", "./js/store.js": "./js/store.js?v=c73f29a5", "./js/tree.js": "./js/tree.js?v=9038de35", "./js/util.js": "./js/util.js?v=2049e950"}}</script>
+  <script type="importmap">{"imports": {"./config.js": "./config.js?v=a9f179ed", "./vendor/chess.js": "./vendor/chess.js?v=802443be", "./js/analysis.js": "./js/analysis.js?v=9e56f127", "./js/app.js": "./js/app.js?v=b997f348", "./js/board.js": "./js/board.js?v=2f5abc2b", "./js/coach.js": "./js/coach.js?v=a2611fcb", "./js/coords.js": "./js/coords.js?v=08e2c13e", "./js/editor.js": "./js/editor.js?v=8660f735", "./js/endgames.js": "./js/endgames.js?v=0d1ed9b7", "./js/engine.js": "./js/engine.js?v=2a89c864", "./js/home.js": "./js/home.js?v=fe205e53", "./js/judge.js": "./js/judge.js?v=0ff7ef8a", "./js/library.js": "./js/library.js?v=e3923676", "./js/openings.js": "./js/openings.js?v=d240a8e2", "./js/piece-classic.js": "./js/piece-classic.js?v=726fb62a", "./js/pieces.js": "./js/pieces.js?v=1ed80629", "./js/puzzles.js": "./js/puzzles.js?v=c9f063ba", "./js/report.js": "./js/report.js?v=9f521131", "./js/sound.js": "./js/sound.js?v=c890aa06", "./js/stats.js": "./js/stats.js?v=15e35e58", "./js/store.js": "./js/store.js?v=c73f29a5", "./js/tree.js": "./js/tree.js?v=9038de35", "./js/util.js": "./js/util.js?v=eea3e74a", "./js/voice.js": "./js/voice.js?v=5b4fc52d"}}</script>
   <!-- stamp:end -->
 </head>
 <body data-mode="home">
@@ -53,6 +53,11 @@
         <span id="blind-label">Blindfold</span>
         <button class="btn small" id="btn-peek" title="Hold to see the pieces (or hold the space bar)">👁 Hold to peek</button>
         <button class="btn small" id="btn-blind-off">Turn off</button>
+        <div class="voice-row">
+          <button class="btn small" id="btn-voice" title="Say your moves: “e4”, “knight f3”, “castle”, “bishop takes c6”">🎤 Speak moves</button>
+          <form id="type-move-form" autocomplete="off"><input id="type-move" placeholder="or type: e4, Nf3, O-O" enterkeyhint="go" aria-label="Type a move"></form>
+          <span id="voice-heard" class="muted small" aria-live="polite"></span>
+        </div>
       </div>
       <div class="controls" id="nav-controls">
         <button class="btn icon" id="nav-start" title="Start (Home)" aria-label="Start">⏮</button>
@@ -445,6 +450,8 @@
               </select>
               <span class="muted small">Pieces are invisible but still there: tap a square to pick up what's on it (it shows while you hold it), then tap or drag to move. Last move and check stay highlighted.</span>
             </label>
+            <label class="switch-row"><span>Read the opponent's moves aloud in blindfold</span><span class="switch"><input type="checkbox" name="speakMoves"><span class="track"></span></span></label>
+            <p class="muted small">🎤 Speak moves (under the board in blindfold) uses your browser's speech recognition. In Chrome and Edge what you say is sent to Google or Microsoft to be turned into text, and only while the mic is on. Firefox doesn't support it — type moves instead.</p>
             <label class="switch-row"><span>Show legal moves (dots)</span><span class="switch"><input type="checkbox" name="showDests"><span class="track"></span></span></label>
             <label class="stack"><span>Piece size: <b data-out="pieceSize"></b>%</span><input type="range" name="pieceSize" min="50" max="100"></label>
           </article>
@@ -587,6 +594,6 @@
       document.body.appendChild(d);
     }, true);
   </script>
-  <script type="module" src="js/app.js?v=7887bd73"></script>
+  <script type="module" src="js/app.js?v=b997f348"></script>
 </body>
 </html>
