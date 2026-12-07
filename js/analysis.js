@@ -523,7 +523,7 @@ export function createAnalysis(ctx) {
 
   function startDrill() {
     const list = mistakeNodes();
-    if (!list.length) return toast("No mistakes to practise — nice game!");
+    if (!list.length) return toast("No mistakes to practise in this game.");
     engine.stop();
     drill = { list, i: 0, tries: 0, fen: null, locked: false };
     loadDrillPosition();
@@ -593,7 +593,7 @@ export function createAnalysis(ctx) {
     drill.locked = true;
     play("good");
     updateProgress((p) => p.mistakes.fixed++);
-    renderDrill(`<span class="tag-best">${san} — ${exact ? "that's the best move!" : "good, that works too."}</span>`);
+    renderDrill(`<span class="tag-best">${san}: ${exact ? "the best move." : "that works too."}</span>`);
   }
 
   function drillAction(what) {
@@ -762,13 +762,13 @@ export function createAnalysis(ctx) {
       if (resigned) return (el.textContent = `You resigned — ${colorName(resigned === "w" ? "b" : "w")} wins.`);
       if (flagged) return (el.textContent = `${flagged === playerColor ? "You ran" : "The computer ran"} out of time — ${colorName(flagged === "w" ? "b" : "w")} wins.`);
       const over = termOf(tip());
-      const them = bot ? `${bot.avatar} ${bot.name.split(" ")[0]}` : "The computer";
+      const them = bot ? bot.name.split(" ")[0] : "The computer";
       if (over) {
         const end = over.winner ? (over.winner === playerColor ? "You win! " : `${them} wins. `) : "";
         return (el.textContent = `${end}${over.text}.`);
       }
       if (thinking && current === tip()) return (el.textContent = `${them} is thinking…`);
-      if (current !== tip()) return (el.textContent = "Looking at an earlier position — press End (⏭) to return to the game.");
+      if (current !== tip()) return (el.textContent = "You're looking at an earlier position. Press End to go back to the game.");
       return (el.textContent = `Your move (${colorName(t)})` + (bot ? ` · vs ${them} ${bot.rating}` : ""));
     }
     const over = termOf(current);
@@ -1109,11 +1109,11 @@ export function createAnalysis(ctx) {
       } else if (args.rival) {
         const r = rivalBot();
         newGame({ newMode: "play", color: args.color ?? "w", tc: args.tc ?? "none", botObj: r });
-        toast(`${r.avatar} Rival (${r.rating}): “${r.hello}”`, 3000);
+        toast(`Rival (${r.rating}): “${r.hello}”`, 3000);
       } else if (args.botId) {
         newGame({ newMode: "play", color: args.color ?? "w", tc: args.tc ?? "none", botId: args.botId });
         const b = BOTS.find((x) => x.id === args.botId);
-        if (b?.hello) toast(`${b.avatar} ${b.name}: “${b.hello}”`, 3000);
+        if (b?.hello) toast(`${b.name}: “${b.hello}”`, 3000);
       } else if (args.pgn) {
         loadPgnText(args.pgn);
         if (args.orientation) board.setOrientation(args.orientation);

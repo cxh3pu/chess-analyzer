@@ -52,8 +52,8 @@ export function createHome(ctx, analysis) {
     $("#home-est").textContent = r.estRating ? `~${r.estRating}` : "–";
     $("#home-acc").textContent = r.acc != null ? `${r.acc}%` : "–";
     $("#home-focus").textContent = r.games
-      ? r.bad[0] ?? r.good[0] ?? "No clear weak spot yet — keep playing reviewed games."
-      : "Play a game against the computer — it's reviewed at the end and your strength report starts here.";
+      ? r.bad[0] ?? r.good[0] ?? "No clear weak spot yet. Keep playing reviewed games."
+      : "Play a game against the computer. It's reviewed at the end, and your strength report starts here.";
 
     const inGame = analysis.inProgress();
     $("#home-resume").hidden = !inGame;
@@ -79,28 +79,28 @@ export function createHome(ctx, analysis) {
     const serious = games.some((g) => g.saved && new Date(g.saved).toDateString() === now && g.you && (g.summary || g.online || g.bot));
     const trained = ["openings", "endgames", "coords", "coach", "challenge"].some((k) => act[k]);
     const items = [
-      { done: puzzles >= 10, title: "Warm up: 10 puzzles", note: `${Math.min(puzzles, 10)} / 10 today — tactics win most games below master level`, go: `data-go="puzzles"`, btn: "Puzzles" },
+      { done: puzzles >= 10, title: "Solve 10 puzzles", note: `${Math.min(puzzles, 10)} of 10 done today`, go: `data-go="puzzles"`, btn: "Puzzles" },
       {
         done: bank.due === 0,
-        title: "Fix your mistakes",
-        note: bank.total ? (bank.due ? `${bank.due} due — your own errors, until they're gone` : `Nothing due · ${bank.mastered} of ${bank.total} mastered`) : "Fills up from your reviewed games",
+        title: "Review your mistakes",
+        note: bank.total ? (bank.due ? `${bank.due} position${bank.due === 1 ? "" : "s"} from your games due today` : `Nothing due · ${bank.mastered} of ${bank.total} mastered`) : "Positions you got wrong in reviewed games appear here",
         go: `data-go="mistakes"`, btn: "Review",
       },
       {
         done: serious,
-        title: "Play a real game, then study it",
+        title: "Play a full game and review it",
         note: rivalTested
-          ? `A longer game against your Rival (now ${rival.rating}) or a friend — it's reviewed at the end`
-          : "Take the Rival's strength test, then play it — a longer game, reviewed at the end",
+          ? `A longer game against your Rival (now ${rival.rating}) or a friend, with a review at the end`
+          : "Take the Rival's strength test, then play a longer game against it",
         go: `data-go="rival"`, btn: "Rival",
       },
-      { done: trained, title: "Sharpen one skill", note: "An opening line, an endgame, a coach game or the best-move challenge", go: `data-go="coach" data-tab="challenge"`, btn: "Train" },
+      { done: trained, title: "Practise one skill", note: "An opening line, an endgame, a coach game or the best-move challenge", go: `data-go="coach" data-tab="challenge"`, btn: "Train" },
     ];
     const n = items.filter((i) => i.done).length;
     $("#home-plan").innerHTML = items
       .map((i) => `<div class="plan-item${i.done ? " done" : ""}"><span class="tick">${i.done ? "✓" : ""}</span><span class="pi-text"><b>${i.title}</b><span class="muted small">${escapeHtml(i.note)}</span></span><button class="btn small" ${i.go}>${i.btn}</button></div>`)
       .join("");
-    $("#home-plan-count").textContent = n === items.length ? "Done for today — come back tomorrow 💪" : `${n} of ${items.length} done`;
+    $("#home-plan-count").textContent = n === items.length ? "All done for today" : `${n} of ${items.length} done`;
     // puzzles and games from before the training log existed count too
     const known = new Map();
     for (const t of [...pz.history.map((h) => h.at), ...games.map((g) => g.saved && Date.parse(g.saved))]) {
@@ -109,7 +109,7 @@ export function createHome(ctx, analysis) {
       known.set(d, (known.get(d) ?? 0) + 1);
     }
     const s = streak(new Set(known.keys()));
-    $("#home-streak").textContent = s.days ? `🔥 ${s.days}-day streak${s.best > s.days ? ` · best ${s.best}` : ""}` : s.best ? `Best streak ${s.best} days — start a new one` : "Start your streak today";
+    $("#home-streak").textContent = s.days ? `${s.days}-day streak${s.best > s.days ? ` · best ${s.best}` : ""}` : s.best ? `Best streak: ${s.best} days` : "Start your streak today";
     $("#home-days").innerHTML = recentDays(28, known)
       .map((d) => `<span class="day l${d.count === 0 ? 0 : d.count < 5 ? 1 : d.count < 15 ? 2 : 3}" title="${d.day}: ${d.count} training actions"></span>`)
       .join("");

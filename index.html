@@ -1,13 +1,14 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-ZA">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1f1d1a">
   <title>Chess Analyzer</title>
-  <link rel="stylesheet" href="styles.css?v=58d813e9">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css?v=c6e04de8">
   <!-- stamp:start (written by stamp.py — don't edit by hand) -->
-  <script type="importmap">{"imports": {"./config.js": "./config.js?v=9e926578", "./vendor/chess.js": "./vendor/chess.js?v=802443be", "./js/analysis.js": "./js/analysis.js?v=d7202654", "./js/app.js": "./js/app.js?v=828b2186", "./js/bank.js": "./js/bank.js?v=8c97c3d0", "./js/board.js": "./js/board.js?v=2f5abc2b", "./js/bots.js": "./js/bots.js?v=0fdda3e4", "./js/coach.js": "./js/coach.js?v=4f26d99e", "./js/coords.js": "./js/coords.js?v=7ac4ef6d", "./js/editor.js": "./js/editor.js?v=8660f735", "./js/endgames.js": "./js/endgames.js?v=0d1ed9b7", "./js/engine.js": "./js/engine.js?v=6d510a86", "./js/home.js": "./js/home.js?v=ebc11b8e", "./js/judge.js": "./js/judge.js?v=0ff7ef8a", "./js/library.js": "./js/library.js?v=9f9b107a", "./js/net.js": "./js/net.js?v=e8a35ab5", "./js/online.js": "./js/online.js?v=712ec62a", "./js/openings.js": "./js/openings.js?v=d240a8e2", "./js/piece-classic.js": "./js/piece-classic.js?v=726fb62a", "./js/pieces.js": "./js/pieces.js?v=1ed80629", "./js/puzzles.js": "./js/puzzles.js?v=c9f063ba", "./js/report.js": "./js/report.js?v=9f521131", "./js/review.js": "./js/review.js?v=344fcbee", "./js/rival.js": "./js/rival.js?v=2d06def9", "./js/sound.js": "./js/sound.js?v=c890aa06", "./js/stats.js": "./js/stats.js?v=66bdcd91", "./js/store.js": "./js/store.js?v=c73f29a5", "./js/tree.js": "./js/tree.js?v=9038de35", "./js/util.js": "./js/util.js?v=eea3e74a", "./js/voice.js": "./js/voice.js?v=5b4fc52d"}}</script>
+  <script type="importmap">{"imports": {"./config.js": "./config.js?v=ccf06bab", "./vendor/chess.js": "./vendor/chess.js?v=802443be", "./js/analysis.js": "./js/analysis.js?v=21fecdbb", "./js/app.js": "./js/app.js?v=5caa1b36", "./js/bank.js": "./js/bank.js?v=8c97c3d0", "./js/board.js": "./js/board.js?v=2f5abc2b", "./js/bots.js": "./js/bots.js?v=96655c53", "./js/coach.js": "./js/coach.js?v=1f2c5a4b", "./js/coords.js": "./js/coords.js?v=7ac4ef6d", "./js/editor.js": "./js/editor.js?v=8660f735", "./js/endgames.js": "./js/endgames.js?v=0d1ed9b7", "./js/engine.js": "./js/engine.js?v=6d510a86", "./js/home.js": "./js/home.js?v=7e3600bd", "./js/judge.js": "./js/judge.js?v=66c83e21", "./js/library.js": "./js/library.js?v=9f9b107a", "./js/net.js": "./js/net.js?v=e8a35ab5", "./js/online.js": "./js/online.js?v=baedbef2", "./js/openings.js": "./js/openings.js?v=d240a8e2", "./js/piece-classic.js": "./js/piece-classic.js?v=726fb62a", "./js/pieces.js": "./js/pieces.js?v=1ed80629", "./js/puzzles.js": "./js/puzzles.js?v=c9f063ba", "./js/report.js": "./js/report.js?v=9f521131", "./js/review.js": "./js/review.js?v=5357907b", "./js/rival.js": "./js/rival.js?v=0a067365", "./js/sound.js": "./js/sound.js?v=c890aa06", "./js/stats.js": "./js/stats.js?v=66bdcd91", "./js/store.js": "./js/store.js?v=c73f29a5", "./js/tree.js": "./js/tree.js?v=9038de35", "./js/util.js": "./js/util.js?v=eea3e74a", "./js/voice.js": "./js/voice.js?v=5b4fc52d"}}</script>
   <!-- stamp:end -->
 </head>
 <body data-mode="home">
@@ -52,20 +53,20 @@
       <div id="clock-bottom" class="clock" hidden></div>
       <div class="peek-bar" id="peek-bar" hidden>
         <span id="blind-label">Blindfold</span>
-        <button class="btn small" id="btn-peek" title="Hold to see the pieces (or hold the space bar)">👁 Hold to peek</button>
+        <button class="btn small" id="btn-peek" title="Hold to see the pieces (or hold the space bar)">Hold to peek</button>
         <button class="btn small" id="btn-blind-off">Turn off</button>
         <div class="voice-row">
-          <button class="btn small" id="btn-voice" title="Say your moves: “e4”, “knight f3”, “castle”, “bishop takes c6”">🎤 Speak moves</button>
+          <button class="btn small" id="btn-voice" title="Say your moves: “e4”, “knight f3”, “castle”, “bishop takes c6”">Speak moves</button>
           <form id="type-move-form" autocomplete="off"><input id="type-move" placeholder="or type: e4, Nf3, O-O" enterkeyhint="go" aria-label="Type a move"></form>
           <span id="voice-heard" class="muted small" aria-live="polite"></span>
         </div>
       </div>
       <div class="controls" id="nav-controls">
-        <button class="btn icon" id="nav-start" title="Start (Home)" aria-label="Start">⏮</button>
-        <button class="btn icon" id="nav-back" title="Back (←)" aria-label="Back">◀</button>
-        <button class="btn icon" id="nav-fwd" title="Forward (→)" aria-label="Forward">▶</button>
-        <button class="btn icon" id="nav-end" title="End (End)" aria-label="End">⏭</button>
-        <button class="btn icon" id="btn-flip" title="Flip board (F)" aria-label="Flip board">⇅</button>
+        <button class="btn icon" id="nav-start" title="Start (Home)" aria-label="Start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14l-10-7z"/></svg></button>
+        <button class="btn icon" id="nav-back" title="Back (←)" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5v14L7 12z"/></svg></button>
+        <button class="btn icon" id="nav-fwd" title="Forward (→)" aria-label="Forward"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l10-7z"/></svg></button>
+        <button class="btn icon" id="nav-end" title="End (End)" aria-label="End"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l10-7z"/></svg></button>
+        <button class="btn icon" id="btn-flip" title="Flip board (F)" aria-label="Flip board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3 3 7h3v8h2V7h3zM17 21l4-4h-3V9h-2v8h-3z"/></svg></button>
       </div>
     </section>
 
@@ -111,7 +112,7 @@
         <article class="card ol-chat">
           <div class="card-head"><strong>Chat</strong></div>
           <div id="ol-chat-log" class="ol-chat-log"></div>
-          <div class="ol-quick" id="ol-quick"><button>Good luck!</button><button>Nice move!</button><button>Oops 😅</button><button>Good game 🤝</button></div>
+          <div class="ol-quick" id="ol-quick"><button>Good luck</button><button>Nice move</button><button>Oops</button><button>Good game</button></div>
           <form id="ol-chat-form" autocomplete="off"><input id="ol-chat-in" maxlength="200" placeholder="Message" enterkeyhint="send"></form>
         </article>
         <button class="btn small" id="ol-leave">Leave game</button>
@@ -121,8 +122,8 @@
     <!-- ============================================================ RIVAL: adapts to you -->
     <aside class="panel" data-panel="rival" hidden>
       <article class="card">
-        <h3>😈 Your Rival</h3>
-        <p class="muted small">It measures how strong you really are, then always plays a bit stronger — and goes after your weak spots. Win and it pushes harder; lose and it eases off. As you get better, it gets better with you.</p>
+        <h3>Your Rival</h3>
+        <p class="muted small">It measures how strong you really are, then plays a little above your level and aims at your weak spots. Win and it pushes harder; lose and it eases off. As you get better, it gets better with you.</p>
         <div class="kpis"><div><b id="rv-rating">–</b><span>your strength <span id="rv-conf"></span></span></div><div><b id="rv-level">–</b><span>Rival plays at</span></div><div><b id="rv-record">0–0–0</b><span>won–drawn–lost</span></div></div>
         <svg id="rv-chart" class="rv-chart" viewBox="0 0 300 60" preserveAspectRatio="none" aria-label="Your strength over time"></svg>
         <p class="small" id="rv-focus"></p>
@@ -160,10 +161,6 @@
 
     <!-- ============================================================ HOME -->
     <section class="page" data-panel="home" hidden>
-      <div class="hero">
-        <h2>Ready to play?</h2>
-        <p class="muted" id="home-sub">Play the computer, solve puzzles, or train a weak spot.</p>
-      </div>
       <article class="home-card plan-card">
         <div class="card-head"><h3>Today's training</h3><span class="streak-badge" id="home-streak"></span></div>
         <div id="home-plan" class="plan"></div>
@@ -175,7 +172,7 @@
           <p class="muted" id="home-play-sub">Pick a level and see a full review when you finish.</p>
           <div class="row">
             <button class="btn primary" id="home-quick">Quick game</button>
-            <button class="btn" data-go="rival">😈 Your Rival</button>
+            <button class="btn" data-go="rival">Your Rival</button>
             <button class="btn" data-go="bots">Choose a bot</button>
             <button class="btn" data-go="online">Play a friend</button>
             <button class="btn" id="home-new">Choose settings…</button>
@@ -195,7 +192,7 @@
         </article>
         <article class="home-card">
           <h3>Learn by playing</h3>
-          <p class="muted small">A coach grades every move — brilliant to blunder — and shows you why a move fails by playing it out.</p>
+          <p class="muted small">A coach grades every move, from brilliant to blunder, and plays out the bad ones so you can see what goes wrong.</p>
           <div class="kpis"><div><b id="home-co-good">–</b><span>good moves</span></div><div><b id="home-ch-rec">0</b><span>best-move record</span></div><div><b id="home-co-games">0</b><span>coach games</span></div></div>
           <div class="row"><button class="btn primary" data-go="coach" data-tab="coach">Coach game</button><button class="btn" data-go="coach" data-tab="challenge">Best-move challenge</button></div>
         </article>
@@ -245,7 +242,7 @@
       </div>
 
       <div id="start-box" class="card cta" hidden>
-        <p>This is a free board — move both sides, or play the computer.</p>
+        <p>Free board. Move either side, or play the computer.</p>
         <div class="row"><button id="btn-start-play" class="btn primary">Play the computer</button></div>
       </div>
 
@@ -567,14 +564,14 @@
             <label class="switch-row"><span>Evaluation bar</span><span class="switch"><input type="checkbox" name="showEvalBar"><span class="track"></span></span></label>
             <label class="stack">Blindfold
               <select name="blindfold">
-                <option value="off">Off — show all pieces</option>
+                <option value="off">Off (show all pieces)</option>
                 <option value="all">Hide all pieces</option>
                 <option value="theirs">Hide the opponent's pieces only</option>
               </select>
               <span class="muted small">Pieces are invisible but still there: tap a square to pick up what's on it (it shows while you hold it), then tap or drag to move. Last move and check stay highlighted.</span>
             </label>
             <label class="switch-row"><span>Read the opponent's moves aloud in blindfold</span><span class="switch"><input type="checkbox" name="speakMoves"><span class="track"></span></span></label>
-            <p class="muted small">🎤 Speak moves (under the board in blindfold) uses your browser's speech recognition. In Chrome and Edge what you say is sent to Google or Microsoft to be turned into text, and only while the mic is on. Firefox doesn't support it — type moves instead.</p>
+            <p class="muted small">Speak moves (under the board in blindfold) uses your browser's speech recognition. In Chrome and Edge what you say is sent to Google or Microsoft to be turned into text, and only while the mic is on. Firefox doesn't support it — type moves instead.</p>
             <label class="switch-row"><span>Show legal moves (dots)</span><span class="switch"><input type="checkbox" name="showDests"><span class="track"></span></span></label>
             <label class="stack"><span>Piece size: <b data-out="pieceSize"></b>%</span><input type="range" name="pieceSize" min="50" max="100"></label>
           </article>
@@ -601,7 +598,7 @@
           </article>
           <article class="card">
             <h3>Analysis</h3>
-            <label class="stack">Engine <select name="engine"><option value="lite">Stockfish 19 Lite — fast (2 MB)</option><option value="full">Stockfish 19 Full — strongest (99 MB)</option><option value="lozza">Lozza 11 — a different engine (0.7 MB)</option></select></label>
+            <label class="stack">Engine <select name="engine"><option value="lite">Stockfish 19 Lite: fast (2 MB)</option><option value="full">Stockfish 19 Full: strongest (99 MB)</option><option value="lozza">Lozza 11: a different engine (0.7 MB)</option></select></label>
             <p class="muted small" id="engine-note"></p>
             <label class="stack"><span>Depth: <b data-out="depth"></b></span><input type="range" name="depth" min="10" max="30"></label>
             <label class="stack"><span>Best lines shown: <b data-out="lines"></b></span><input type="range" name="lines" min="1" max="5"></label>
@@ -721,10 +718,10 @@
       var d = document.createElement("div");
       d.id = "boot-error";
       d.style.cssText = "position:fixed;inset:auto 12px 12px;z-index:99;padding:14px;border-radius:10px;background:#2a2723;color:#ece6dc;font:15px system-ui;text-align:center";
-      d.innerHTML = 'The app didn’t load properly — usually just after an update. <button onclick="location.reload()" style="margin-left:8px;padding:6px 12px">Reload</button>';
+      d.innerHTML = 'The app didn’t load properly. This usually happens just after an update. <button onclick="location.reload()" style="margin-left:8px;padding:6px 12px">Reload</button>';
       document.body.appendChild(d);
     }, true);
   </script>
-  <script type="module" src="js/app.js?v=828b2186"></script>
+  <script type="module" src="js/app.js?v=5caa1b36"></script>
 </body>
 </html>

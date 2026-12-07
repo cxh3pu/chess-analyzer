@@ -55,7 +55,7 @@ export function createReview(ctx) {
     board.setArrows([]);
     board.setMarks({});
     const from = card.source === "coach" ? "a coach game" : card.date ? `your game on ${card.date}` : "one of your games";
-    status(`<b>${colorName(c.turn())} to move.</b> In ${escapeHtml(from)} you played <b>${escapeHtml(card.san ?? "")}</b> here — a ${escapeHtml(card.tag ?? "mistake")}. Find the better move.`);
+    status(`<b>${colorName(c.turn())} to move.</b> In ${escapeHtml(from)} you played <b>${escapeHtml(card.san ?? "")}</b> here, which was a ${escapeHtml(card.tag ?? "mistake")}. Find the better move.`);
     $("#mb-card-info").textContent = `${queue.length} left after this · box ${card.box} of ${MASTERED}`;
     $("#mb-show").hidden = false;
     $("#mb-next").hidden = true;
@@ -88,17 +88,17 @@ export function createReview(ctx) {
     state = "ask";
     board.setPosition(card.fen, { check: checkSquare(new Chess(card.fen)) });
     if (tries >= 2) board.setMarks({ [card.best.slice(0, 2)]: "hint" });
-    status(`<span class="tag-mistake">${m.san} isn't good enough</span> — try again.${tries >= 2 ? ` <span class="muted">Hint: the piece on ${card.best.slice(0, 2)}.</span>` : ""}`);
+    status(`<span class="tag-mistake">${m.san} isn't good enough</span>. Try again.${tries >= 2 ? ` <span class="muted">Hint: the piece on ${card.best.slice(0, 2)}.</span>` : ""}`);
   }
 
   function solved(san, exact) {
     state = "done";
     play("good");
     const first = tries === 0;
-    let msg = `<span class="tag-best">${san} — ${exact ? "that's the best move!" : "good, that works too."}</span>`;
+    let msg = `<span class="tag-best">${san}: ${exact ? "the best move." : "that works too."}</span>`;
     if (!practice) {
       const c = answer(card.id, first);
-      if (first && c) msg += ` <span class="muted">${c.box >= MASTERED ? "Mastered ✓ — " : ""}Next time: in ${INTERVALS[c.box]} day${INTERVALS[c.box] === 1 ? "" : "s"}.</span>`;
+      if (first && c) msg += ` <span class="muted">${c.box >= MASTERED ? "Mastered. " : ""}Next time: in ${INTERVALS[c.box]} day${INTERVALS[c.box] === 1 ? "" : "s"}.</span>`;
       else msg += ` <span class="muted">Took more than one try, so you'll see it again soon.</span>`;
       if (!first) queue.push({ ...card });
     } else logActivity("mistakes");
@@ -112,7 +112,7 @@ export function createReview(ctx) {
     state = "done";
     board.setPosition(card.fen, { check: checkSquare(new Chess(card.fen)) });
     board.setArrows([{ from: card.best.slice(0, 2), to: card.best.slice(2, 4) }]);
-    status(`The better move was <b>${uciToSan(card.fen, card.best)}</b>. Look at why — then you'll get it again in a few minutes.`);
+    status(`The better move was <b>${uciToSan(card.fen, card.best)}</b>. Work out why. You'll see this position again in a few minutes.`);
     if (!practice) {
       answer(card.id, false);
       queue.push({ ...card });
@@ -137,10 +137,10 @@ export function createReview(ctx) {
     const s = bankStats();
     status(
       doneCount
-        ? `Done — ${doneCount} position${doneCount === 1 ? "" : "s"} reviewed. ${s.due ? `${s.due} still due.` : "All caught up for today."}`
+        ? `Finished: ${doneCount} position${doneCount === 1 ? "" : "s"} reviewed. ${s.due ? `${s.due} still due.` : "All caught up for today."}`
         : s.total
           ? "Nothing due right now. Come back tomorrow, or practise a few anyway."
-          : "Your bank is empty — that changes after your first reviewed game.",
+          : "Your bank is empty. It fills up after your first reviewed game.",
     );
     renderStats();
   }
@@ -181,7 +181,7 @@ export function createReview(ctx) {
       } else {
         board.setPosition(new Chess().fen());
         finish();
-        if (bankStats().due) status(`You have <b>${bankStats().due}</b> position${bankStats().due === 1 ? "" : "s"} to review. Each one is a mistake you made — fix it now and it sticks.`);
+        if (bankStats().due) status(`You have <b>${bankStats().due}</b> position${bankStats().due === 1 ? "" : "s"} to review. Each one is a position where you went wrong.`);
       }
     },
     exit() {

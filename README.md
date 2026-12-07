@@ -19,11 +19,11 @@ go back and forward.
 
 ### Home
 **Today's training** is a four-item plan for every day — 10 puzzles, clear your due mistakes, one real game you then
-study, one skill drill — with a 🔥 day streak and a four-week calendar. Below it: start a **Quick game**, **Choose a
+study, one skill drill — with a day streak and a four-week calendar. Below it: start a **Quick game**, **Choose a
 bot**, **Play a friend**, resume a game, and see your latest numbers and games.
 
 ### Your Rival
-**Play → ⋯ → Your Rival** (or **😈 Your Rival** on Home). It first measures how strong you are: a 12-position
+**Play → ⋯ → Your Rival** (or **Your Rival** on Home). It first measures how strong you are: a 12-position
 tactics test that gets harder when you're right and easier when you're wrong, combined with how well you play in
 your reviewed games. Then it always plays a bit above you — and picks the moves that are hardest for *you*: forcing
 moves and kingside pressure, keeping the tension, and steering towards your weakest phase (it trades into endgames
@@ -75,7 +75,7 @@ The pieces are still there: tap a square to pick up what's on it (it appears whi
 to move. The last move and checks stay highlighted. **Hold to peek** under the board (or hold the space bar)
 shows everything for a moment. Works in every mode — games, coach, puzzles, openings, endgames.
 
-**Voice moves:** tap **🎤 Speak moves** under the board and just say your moves — "e4", "knight f3", "bishop takes
+**Voice moves:** tap **Speak moves** under the board and just say your moves — "e4", "knight f3", "bishop takes
 c6", "castle", "queenside castle", "e8 queen". The mic stays on until you tap it again. If two pieces can reach the
 same square it asks which one ("knight b1 c3"). You can also **type** moves the same way (e4, Nf3, O-O). With
 *Read the opponent's moves aloud* (Settings → Board) the computer says its moves, so you can play without looking.
@@ -86,7 +86,7 @@ into text, only while the mic is on. Firefox doesn't support it; typing works ev
 Open them from **Home → Learn by playing** or **Play → ⋯**.
 
 - **Move grades** — every move you make gets a badge on the board with a small animation: **!! Brilliant**
-  (a sacrifice that works), **! Great** (the only good move), **★ Best**, **👍 Excellent**, **✓ Good**, **📖 Book**,
+  (a sacrifice that works), **! Great** (the only good move), **★ Best**, **✓ Excellent**, **+ Good**, **≡ Book**,
   **?! Inaccuracy**, **? Mistake**, **?? Blunder**. Badges also show when you step through a reviewed game.
 - **Coach game** — play the computer at any level. When a move is bad (you choose: inaccuracies, mistakes or only
   blunders) the game stops and explains why in plain words — the piece left hanging, the material you'd lose, the

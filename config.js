@@ -98,18 +98,18 @@ export const PIECE_COLORS = {
 //   think    milliseconds per move
 // ---------------------------------------------------------------------
 export const BOTS = [
-  { id: "pip", name: "Pip", avatar: "🐣", rating: 400, skill: 0, depth: 1, blunder: 0.4, think: 300, style: "Just learned how the pieces move. Leaves things hanging.", hello: "Hi! Is the horse the one that jumps?" },
-  { id: "rosa", name: "Rosa", avatar: "🌱", rating: 600, skill: 0, depth: 2, blunder: 0.28, think: 300, style: "Knows the rules, still misses simple captures.", hello: "Let's have fun!" },
-  { id: "max", name: "Max", avatar: "🎒", rating: 800, skill: 1, depth: 3, blunder: 0.18, think: 400, style: "Club newcomer. Attacks, but forgets to defend.", hello: "I've been practising my openings." },
-  { id: "nadia", name: "Nadia", avatar: "📚", rating: 1000, skill: 3, depth: 5, blunder: 0.11, think: 500, style: "Solid basics, the odd blunder under pressure.", hello: "Good luck — you'll need it." },
-  { id: "leo", name: "Leo", avatar: "🦁", rating: 1200, skill: 5, depth: 7, blunder: 0.06, think: 600, style: "Aggressive club player. Punishes loose pieces.", hello: "I'm coming for your king." },
-  { id: "ivy", name: "Ivy", avatar: "🌿", rating: 1400, elo: 1400, think: 600, style: "Patient and positional. Hard to trick.", hello: "Take your time." },
-  { id: "tariq", name: "Tariq", avatar: "⚔️", rating: 1600, elo: 1600, think: 700, style: "Tactical. Sees two-move combinations.", hello: "Watch your back rank." },
-  { id: "mila", name: "Mila", avatar: "🎯", rating: 1800, elo: 1800, think: 800, style: "Strong club player. Rarely gives anything away.", hello: "Let's see what you've got." },
-  { id: "viktor", name: "Viktor", avatar: "🏰", rating: 2000, elo: 2000, think: 900, style: "Expert. Converts small advantages.", hello: "Expert level. No free gifts." },
-  { id: "sasha", name: "Sasha (IM)", avatar: "🎓", rating: 2300, elo: 2300, think: 1000, style: "International Master strength.", hello: "An honour. Let's play." },
-  { id: "gwen", name: "Gwen (GM)", avatar: "👑", rating: 2600, elo: 2600, think: 1200, style: "Grandmaster strength. Beat her and you're on the way.", hello: "Show me a grandmaster's patience." },
-  { id: "fish", name: "Stockfish", avatar: "🐟", rating: 3200, skill: 20, think: 2000, style: "Full strength. The final boss.", hello: "…" },
+  { id: "pip", name: "Pip", rating: 400, skill: 0, depth: 1, blunder: 0.4, think: 300, style: "Just learned how the pieces move. Leaves things hanging.", hello: "Hi. Is the horse the one that jumps?" },
+  { id: "rosa", name: "Rosa", rating: 600, skill: 0, depth: 2, blunder: 0.28, think: 300, style: "Knows the rules, still misses simple captures.", hello: "Let's have fun." },
+  { id: "max", name: "Max", rating: 800, skill: 1, depth: 3, blunder: 0.18, think: 400, style: "Club newcomer. Attacks, but forgets to defend.", hello: "I've been practising my openings." },
+  { id: "nadia", name: "Nadia", rating: 1000, skill: 3, depth: 5, blunder: 0.11, think: 500, style: "Solid basics, the odd blunder under pressure.", hello: "Good luck. You'll need it." },
+  { id: "leo", name: "Leo", rating: 1200, skill: 5, depth: 7, blunder: 0.06, think: 600, style: "Aggressive club player. Punishes loose pieces.", hello: "I'm coming for your king." },
+  { id: "ivy", name: "Ivy", rating: 1400, elo: 1400, think: 600, style: "Patient and positional. Hard to trick.", hello: "Take your time." },
+  { id: "tariq", name: "Tariq", rating: 1600, elo: 1600, think: 700, style: "Tactical. Sees two-move combinations.", hello: "Watch your back rank." },
+  { id: "mila", name: "Mila", rating: 1800, elo: 1800, think: 800, style: "Strong club player. Rarely gives anything away.", hello: "Let's see what you've got." },
+  { id: "viktor", name: "Viktor", rating: 2000, elo: 2000, think: 900, style: "Expert. Converts small advantages.", hello: "Expert level. No free gifts." },
+  { id: "sasha", name: "Sasha (IM)", rating: 2300, elo: 2300, think: 1000, style: "International Master strength.", hello: "An honour. Let's play." },
+  { id: "gwen", name: "Gwen (GM)", rating: 2600, elo: 2600, think: 1200, style: "Grandmaster strength. Beat her and you're on the way.", hello: "Show me a grandmaster's patience." },
+  { id: "fish", name: "Stockfish", rating: 3200, skill: 20, think: 2000, style: "Full strength. The final boss.", hello: "…" },
 ];
 
 // ---------------------------------------------------------------------
@@ -168,9 +168,9 @@ export const ENGINES = {
   lite: { name: "Stockfish 19 Lite", file: "vendor/stockfish/stockfish-19-lite-single.js", size: "2 MB",
     about: "Fast to load, strong (well above grandmaster level). Best for phones." },
   full: { name: "Stockfish 19 Full", file: "vendor/stockfish/stockfish-19-single.js", size: "99 MB",
-    about: "The full-size network: the strongest engine there is. A one-time 99 MB download — use Wi-Fi. Needs a recent computer or phone." },
+    about: "The full-size network: the strongest engine there is. A one-time 99 MB download, so use Wi-Fi. Needs a recent computer or phone." },
   lozza: { name: "Lozza 11", file: "vendor/lozza/lozza-11.0.js", size: "0.7 MB", limits: false,
-    about: "A different engine, written from scratch in JavaScript with its own self-taught network — it judges positions its own way. Grandmaster strength, a little slower than Stockfish. Bots and your Rival still use Stockfish." },
+    about: "A different engine, written from scratch in JavaScript with its own self-taught network, so it judges positions its own way. Grandmaster strength, a little slower than Stockfish. Bots and your Rival still use Stockfish." },
 };
 
 // Relay (TURN) for online games on mobile data. An address that returns ICE servers as JSON —

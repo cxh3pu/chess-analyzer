@@ -313,10 +313,10 @@ body:not([data-mode="analysis"]) .evalbar, body:not([data-mode="analysis"]) #nav
 /* ---------- home ---------- */
 .hero { padding: 6px 2px; }
 .home-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
-.home-card { background: var(--panel); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+.home-card { background: var(--panel); border-radius: 8px; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
 .home-card p { margin: 0; }
 .home-card > .btn { align-self: flex-start; }
-.primary-card { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 28%, var(--panel)), var(--panel) 70%); }
+.primary-card { border-left: 3px solid var(--accent); }
 .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .kpis div { display: flex; flex-direction: column; }
 .kpis b { font-size: 24px; line-height: 1.1; }
@@ -474,7 +474,7 @@ legend { padding: 0 4px; font-weight: 600; }
   padding: 12px; display: grid; grid-template-columns: 52px 1fr; gap: 4px 12px; cursor: pointer; transition: transform .12s, border-color .12s; }
 .bot-card:hover { border-color: var(--accent); transform: translateY(-2px); }
 .bot-card.suggested { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
-.bot-av { grid-row: span 3; width: 52px; height: 52px; border-radius: 10px; display: grid; place-items: center; font-size: 28px;
+.bot-av { grid-row: span 3; width: 52px; height: 52px; border-radius: 10px; display: grid; place-items: center; font-size: 18px; font-weight: 700;
   background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .bot-card b { font-size: 16px; }
 .bot-card .rt { font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 700; margin-left: 6px; }
@@ -511,7 +511,7 @@ legend { padding: 0 4px; font-weight: 600; }
 .plan-item .tick { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700;
   border: 2px solid color-mix(in srgb, var(--text) 25%, transparent); }
 .plan-item.done .tick { background: #3fb950; border-color: #3fb950; color: #fff; }
-.plan-item.done b { text-decoration: line-through; opacity: .7; }
+.plan-item.done b { color: var(--muted); font-weight: 600; }
 .pi-text { display: flex; flex-direction: column; min-width: 0; }
 .plan-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .days { display: flex; gap: 3px; }
@@ -528,3 +528,6 @@ legend { padding: 0 4px; font-weight: 600; }
 .rv-result { padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 14%, transparent); }
 #rv-conf { color: var(--muted); }
 [name=turnUrl] { width: 100%; box-sizing: border-box; }
+
+/* playback buttons draw their own icons */
+#nav-controls .btn.icon svg { width: 18px; height: 18px; fill: currentColor; display: block; }

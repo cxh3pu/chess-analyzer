@@ -109,7 +109,7 @@ export function createCoach(ctx) {
 
   function gameOver(f) {
     const c = new Chess(f);
-    if (c.isCheckmate()) return c.turn() === you ? "Checkmate — the computer wins." : "Checkmate — you win!";
+    if (c.isCheckmate()) return c.turn() === you ? "Checkmate. The computer wins." : "Checkmate. You win.";
     if (c.isStalemate()) return "Draw by stalemate.";
     if (c.isInsufficientMaterial()) return "Draw — not enough pieces left.";
     if (c.isThreefoldRepetition() || c.isDraw()) return "Draw.";

@@ -18,10 +18,10 @@ const STEPS = [400, 300, 250, 200, 150, 150, 100, 100, 75, 75, 50, 50];
 const TEST_SECONDS = 60;
 
 const FOCUS_TEXT = {
-  endgame: "your endgames — it trades pieces to get there whenever it's not worse",
-  opening: "your openings — it picks less common moves early to take you out of what you know",
-  middlegame: "your middlegames — it keeps pieces on and the position tense",
-  tactics: "your tactics — it prefers checks, captures and threats to make you calculate",
+  endgame: "your endgames. It trades pieces to reach one whenever it isn't worse",
+  opening: "your openings. It plays less common moves early to take you out of familiar lines",
+  middlegame: "your middlegames. It keeps the pieces on and the position tense",
+  tactics: "your tactics. It prefers checks, captures and threats that make you calculate",
 };
 
 // ------------------------------------------------------------------ state
@@ -65,7 +65,7 @@ export function rivalBot() {
   const prior = priorEstimate();
   const you = s.rating ?? prior.estimate;
   const rating = clamp(Math.round((you + s.stretch) / 10) * 10, 300, 3200);
-  return { id: "rival", rival: true, name: "Rival", avatar: "😈", rating, focus: weakness(prior.report), hello: hello(s) };
+  return { id: "rival", rival: true, name: "Rival", rating, focus: weakness(prior.report), hello: hello(s) };
 }
 
 function hello(s) {
@@ -210,12 +210,12 @@ export function createRival(ctx) {
     const bot = rivalBot();
     const you = s.rating ?? prior.estimate;
     $("#rv-rating").textContent = s.rating != null ? `${s.rating}` : `~${prior.estimate}`;
-    $("#rv-conf").textContent = s.rating != null ? `± ${confidence(s)}` : "a guess — take the test";
+    $("#rv-conf").textContent = s.rating != null ? `± ${confidence(s)}` : "estimate only";
     $("#rv-level").textContent = bot.rating;
     $("#rv-record").textContent = `${s.w}–${s.d}–${s.l}`;
     $("#rv-focus").innerHTML = bot.focus
-      ? `🎯 Going after ${escapeHtml(FOCUS_TEXT[bot.focus])}.`
-      : `🎯 It'll find your weak spot once a few of your games have been reviewed.`;
+      ? `Target: ${escapeHtml(FOCUS_TEXT[bot.focus])}.`
+      : `Once a few of your games have been reviewed, it will aim at your weakest area.`;
     $("#rv-hint").textContent = s.tested
       ? `It plays at ${bot.rating}, about ${Math.max(0, bot.rating - you)} points above you. Beat it and it gets stronger.`
       : "Take the 5-minute strength test first so it starts at the right level.";
@@ -284,7 +284,7 @@ export function createRival(ctx) {
     if (!test) return;
     const left = Math.max(0, Math.ceil((test.deadline - Date.now()) / 1000));
     $("#rv-test-progress").textContent = `${test.i + 1} of ${TEST_ITEMS}`;
-    $("#rv-test-status").textContent = `${colorName(test.chess.turn())} to move — find the best move. ${left}s`;
+    $("#rv-test-status").textContent = `${colorName(test.chess.turn())} to move. Find the best move. ${left}s`;
     if (left <= 0 && !test.locked) answerTest(null);
   }
 
@@ -307,7 +307,7 @@ export function createRival(ctx) {
       play("bad");
       board.setArrows([{ from: test.answer.slice(0, 2), to: test.answer.slice(2, 4) }]);
     }
-    $("#rv-test-status").textContent = right ? "✓ Correct" : uci ? "✗ Not the best move — the arrow shows it" : "✗ Time's up — the arrow shows the best move";
+    $("#rv-test-status").textContent = right ? "✓ Correct" : uci ? "✗ Not the best move. The arrow shows it." : "✗ Time's up. The arrow shows the best move.";
     setTimeout(() => test && active && nextItem(), right ? 700 : 1800);
   }
 

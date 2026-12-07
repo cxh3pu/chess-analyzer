@@ -93,7 +93,7 @@ ctx.engine = new Engine(ENGINES.lite.file);
 if (ctx.settings.engine !== "lite") ctx.engine.switchTo(ENGINES[ctx.settings.engine].file, { canLimit: ENGINES[ctx.settings.engine].limits !== false });
 ctx.engine.onfail = () => {
   if (ctx.settings.engine === "lite") return;
-  toast(`${ENGINES[ctx.settings.engine].name} couldn't start on this device — back to ${ENGINES.lite.name}.`, 4000);
+  toast(`${ENGINES[ctx.settings.engine].name} couldn't start on this device. Switched back to ${ENGINES.lite.name}.`, 4000);
   ctx.settings.engine = "lite";
   ctx.saveSettings();
   ctx.engine.switchTo(ENGINES.lite.file, { canLimit: true });
@@ -205,7 +205,7 @@ const ICON_OFF = `<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><pat
 function renderSoundBtn() {
   const b = $("#quick-sound");
   b.innerHTML = ctx.settings.sound ? ICON_ON : ICON_OFF;
-  b.title = ctx.settings.sound ? "Sound is on — tap to mute" : "Sound is off — tap to turn on";
+  b.title = ctx.settings.sound ? "Sound on. Tap to mute." : "Sound off. Tap to turn on.";
 }
 // Blindfold on/off in the top bar, and hold-to-peek
 const ICON_EYE = `<svg viewBox="0 0 24 24"><path d="M12 5C6.5 5 2.7 9.4 1.5 12c1.2 2.6 5 7 10.5 7s9.3-4.4 10.5-7C21.3 9.4 17.5 5 12 5zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8z"/></svg>`;
@@ -215,7 +215,7 @@ function renderBlindBtn() {
   const on = ctx.settings.blindfold && ctx.settings.blindfold !== "off";
   b.innerHTML = on ? ICON_BLIND : ICON_EYE;
   b.classList.toggle("active", on);
-  b.title = on ? "Blindfold is on — tap to show the pieces" : "Blindfold — tap to hide the pieces";
+  b.title = on ? "Blindfold on. Tap to show the pieces." : "Blindfold. Tap to hide the pieces.";
 }
 function setBlindfold(value) {
   if (value !== "off") ctx.settings.lastBlindfold = value;
@@ -228,7 +228,7 @@ function setBlindfold(value) {
 $("#quick-blind").onclick = () => {
   const on = ctx.settings.blindfold !== "off";
   setBlindfold(on ? "off" : ctx.settings.lastBlindfold ?? "all");
-  toast(on ? "Blindfold off" : ctx.settings.blindfold === "all" ? "Blindfold on — tap a square to pick up its piece" : "Blindfold on — the opponent's pieces are hidden");
+  toast(on ? "Blindfold off" : ctx.settings.blindfold === "all" ? "Blindfold on. Tap a square to pick up its piece." : "Blindfold on. The opponent's pieces are hidden.");
 };
 $("#btn-blind-off").onclick = () => setBlindfold("off");
 const peek = (on) => boardEl.classList.toggle("peek", on);
@@ -255,7 +255,7 @@ const heard = (html) => ($("#voice-heard").innerHTML = html);
 function playSpoken(alternatives) {
   if (!alternatives.length || !alternatives[0].trim()) return;
   const cands = board.candidates();
-  if (!cands.length) return heard(`Heard “${alternatives[0]}” — it isn't your move right now.`);
+  if (!cands.length) return heard(`Heard “${alternatives[0]}”, but it isn't your move.`);
   const r = matchAny(alternatives, cands);
   if (r.move) {
     heard(`✓ ${r.heard}`);
@@ -264,7 +264,7 @@ function playSpoken(alternatives) {
     return true;
   }
   if (r.ambiguous) {
-    heard(`“${r.heard}” — which one? ${r.ambiguous.map(describe).join(" or ")}. Say the starting square too, e.g. “knight b1 c3”.`);
+    heard(`“${r.heard}”: which piece? ${r.ambiguous.map(describe).join(" or ")}. Say the starting square too, e.g. “knight b1 c3”.`);
     return false;
   }
   heard(`Didn't find a legal move in “${r.heard}”. Try “e4”, “knight f3”, “castle”.`);
@@ -278,7 +278,7 @@ const listener = createListener({
   onState(state) {
     const b = $("#btn-voice");
     b.classList.toggle("listening", state === "listening");
-    b.textContent = state === "listening" ? "🎤 Listening… tap to stop" : "🎤 Speak moves";
+    b.textContent = state === "listening" ? "Listening… tap to stop" : "Speak moves";
     if (state === "error:not-allowed" || state === "error:service-not-allowed") heard("The browser blocked the microphone. Allow it in the site settings (the icon beside the address) and try again.");
     else if (state === "error:network") heard("Speech recognition needs an internet connection.");
     else if (state.startsWith("error:")) heard(`Speech recognition stopped (${state.slice(6)}).`);
@@ -429,7 +429,7 @@ function setupSettings() {
     out.textContent = r.ok
       ? `✓ Relay works (${r.via}). Online games can connect on mobile data.`
       : r.reason === "none"
-        ? "No relay set up — online games only work where a direct connection is possible (most Wi-Fi)."
+        ? "No relay set up. Online games only work where a direct connection is possible (most Wi-Fi)."
         : `✗ ${r.reason}`;
   };
 

@@ -60,13 +60,13 @@ export function createBots(ctx) {
     const next = suggested(pb.rating);
     $("#bot-my-rating").textContent = pb.games ? pb.rating : "–";
     $("#bot-my-games").textContent = pb.games;
-    $("#bot-next").textContent = next ? `${next.avatar} ${next.name.split(" ")[0]}` : "–";
+    $("#bot-next").textContent = next ? next.name.split(" ")[0] : "–";
     $("#bot-tc").value = ctx.settings.timeControl ?? "none";
     $("#bot-grid").innerHTML = BOTS.map((b) => {
       const r = pb.vs[b.id];
       const rec = r ? `${r.w} won · ${r.d} drawn · ${r.l} lost` : "Not played yet";
       return `<button class="bot-card${b === next ? " suggested" : ""}" data-bot="${b.id}">
-        <span class="bot-av">${b.avatar}</span>
+        <span class="bot-av">${b.id === "fish" ? "SF" : b.name[0]}</span>
         <span><b>${escapeHtml(b.name)}</b><span class="rt">${b.rating}</span>${r?.w ? ` <span class="beaten">✓ beaten</span>` : ""}${b === next ? ` <span class="badge">next</span>` : ""}</span>
         <span class="muted small">${escapeHtml(b.style)}</span>
         <span class="rec">${rec}</span>

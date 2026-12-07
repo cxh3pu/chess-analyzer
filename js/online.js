@@ -136,9 +136,9 @@ export function createOnline(ctx) {
     let r = null;
     if (c.isCheckmate()) {
       const w = c.turn() === "w" ? "b" : "w";
-      r = { result: w === "w" ? "1-0" : "0-1", text: `Checkmate — ${winnerName(w)} win${w === myColor ? "" : "s"}` };
+      r = { result: w === "w" ? "1-0" : "0-1", text: `Checkmate. ${w === myColor ? "You win" : `${oppName} wins`}.` };
     } else if (c.isStalemate()) r = { result: "1/2-1/2", text: "Draw by stalemate" };
-    else if (c.isInsufficientMaterial()) r = { result: "1/2-1/2", text: "Draw — not enough pieces to checkmate" };
+    else if (c.isInsufficientMaterial()) r = { result: "1/2-1/2", text: "Draw: not enough pieces to checkmate" };
     else if (c.isThreefoldRepetition()) r = { result: "1/2-1/2", text: "Draw by repetition" };
     else if (c.isDrawByFiftyMoves()) r = { result: "1/2-1/2", text: "Draw by the 50-move rule" };
     if (r) finish(r);
@@ -206,13 +206,13 @@ export function createOnline(ctx) {
     if (who === myColor && clock[who] <= 0) {
       clock[who] = 0;
       clock.running = null;
-      return finish({ result: myColor === "w" ? "0-1" : "1-0", text: `You ran out of time — ${oppName} wins` }, { tell: { t: "flag" } });
+      return finish({ result: myColor === "w" ? "0-1" : "1-0", text: `You ran out of time. ${oppName} wins.` }, { tell: { t: "flag" } });
     }
     // their clock: they announce it themselves; if they vanished, claim after a grace period
     if (who !== myColor && clock[who] < -4000) {
       clock[who] = 0;
       clock.running = null;
-      return finish({ result: myColor === "w" ? "1-0" : "0-1", text: `${oppName} ran out of time — you win` }, { tell: { t: "flagged" } });
+      return finish({ result: myColor === "w" ? "1-0" : "0-1", text: `${oppName} ran out of time. You win.` }, { tell: { t: "flagged" } });
     }
     renderClocks();
   }
@@ -272,7 +272,7 @@ export function createOnline(ctx) {
         startGame({ color: hostColor, timeControl: tc, opp: oppName });
         sendSetup();
         play("end");
-        toast(`${oppName} joined — you play ${colorName(myColor)}`);
+        toast(`${oppName} joined. You play ${colorName(myColor)}.`);
         return;
       }
       case "setup": {
@@ -281,11 +281,11 @@ export function createOnline(ctx) {
         const fresh = m.gameNo !== gameNo;
         gameNo = m.gameNo;
         if (fresh || phase !== "playing" && phase !== "over") {
-          if (fresh && m.gameNo > 1) chat.push({ from: "sys", text: "Rematch — colours swapped" });
+          if (fresh && m.gameNo > 1) chat.push({ from: "sys", text: "Rematch: colours swapped" });
           startGame({ color: m.color, timeControl: m.tc, list: m.moves ?? [], clocks: m.clocks, opp: m.name });
           if (fresh && !m.moves?.length) {
             play("end");
-            toast(`Game on — you play ${colorName(myColor)}`);
+            toast(`Game started. You play ${colorName(myColor)}.`);
           }
         } else {
           // reconnect: catch up on moves we missed
@@ -307,17 +307,17 @@ export function createOnline(ctx) {
         if (phase !== "playing" || m.n !== moves.length || chess.turn() === myColor) return;
         const mv = applyMove(m.uci, { left: m.left });
         if (!mv) return;
-        if (!active) toast(`${oppName} played ${mv.san} — your move (Online)`, 3000);
+        if (!active) toast(`${oppName} played ${mv.san}. Your move (Online).`, 3000);
         show(mv);
         persist();
         return;
       }
       case "resign":
-        return finish({ result: myColor === "w" ? "1-0" : "0-1", text: `${oppName} resigned — you win` });
+        return finish({ result: myColor === "w" ? "1-0" : "0-1", text: `${oppName} resigned. You win.` });
       case "flag":
-        return finish({ result: myColor === "w" ? "1-0" : "0-1", text: `${oppName} ran out of time — you win` });
+        return finish({ result: myColor === "w" ? "1-0" : "0-1", text: `${oppName} ran out of time. You win.` });
       case "flagged":
-        return finish({ result: myColor === "w" ? "0-1" : "1-0", text: `You ran out of time — ${oppName} wins` });
+        return finish({ result: myColor === "w" ? "0-1" : "1-0", text: `You ran out of time. ${oppName} wins.` });
       case "draw":
         if (phase !== "playing") return;
         if (m.a === "offer") {
@@ -338,7 +338,7 @@ export function createOnline(ctx) {
       case "chat":
         if (typeof m.text !== "string") return;
         chat.push({ from: "them", text: m.text.slice(0, 200) });
-        if (!active) toast(`💬 ${oppName}: ${m.text.slice(0, 60)}`, 3000);
+        if (!active) toast(`${oppName}: ${m.text.slice(0, 60)}`, 3000);
         play("good");
         renderChat();
         persist();
@@ -355,7 +355,7 @@ export function createOnline(ctx) {
 
   function newRematch() {
     gameNo++;
-    chat.push({ from: "sys", text: "Rematch — colours swapped" });
+    chat.push({ from: "sys", text: "Rematch: colours swapped" });
     startGame({ color: oppColor(), timeControl: tc });
     sendSetup();
     play("end");
@@ -424,7 +424,7 @@ export function createOnline(ctx) {
     } catch (e) {
       phase = "lobby";
       show();
-      status(e.message === "timeout" ? "Couldn't reach that game. Check the code and that your friend still has it open. On mobile data, a relay is needed — Settings → Online play." : netError(e), true);
+      status(e.message === "timeout" ? "Couldn't reach that game. Check the code and that your friend still has it open. On mobile data you need a relay: see Settings → Online play." : netError(e), true);
     }
   }
 
@@ -517,7 +517,7 @@ export function createOnline(ctx) {
     $("#ol-conn").innerHTML = link;
     const st = $("#ol-status");
     if (result) st.textContent = result.text;
-    else if (!connected()) st.textContent = role === "host" ? `Waiting for ${oppName} to reconnect (they can reopen the link)…` : "Connection lost — reconnecting…";
+    else if (!connected()) st.textContent = role === "host" ? `Waiting for ${oppName} to reconnect (they can reopen the link)…` : "Connection lost. Reconnecting…";
     else st.textContent = myTurn() ? "Your move" : `${oppName} is thinking…`;
     st.classList.toggle("your-turn", !result && myTurn());
     $("#ol-draw-offer").hidden = !(drawFromThem && phase === "playing");
@@ -528,7 +528,7 @@ export function createOnline(ctx) {
     $("#ol-draw").disabled = drawSent || phase !== "playing" || !connected();
     $("#ol-draw").textContent = drawSent ? "Draw offered…" : "Offer draw";
     $("#ol-resign").disabled = phase !== "playing";
-    $("#ol-rematch").textContent = rematch.me ? "Waiting for them…" : rematch.them ? `${oppName} wants a rematch — accept` : "Rematch";
+    $("#ol-rematch").textContent = rematch.me ? "Waiting for them…" : rematch.them ? `${oppName} wants a rematch. Accept` : "Rematch";
     $("#ol-rematch").disabled = rematch.me || !connected();
     renderMoves();
     renderChat();
@@ -543,14 +543,14 @@ export function createOnline(ctx) {
       html += `<span class="mv${i === moves.length - 1 ? " current" : ""}">${san}</span> `;
     });
     const el = $("#ol-moves");
-    el.innerHTML = html || `<span class="muted small">No moves yet. White starts${myColor === "w" ? " — that's you" : ""}.</span>`;
+    el.innerHTML = html || `<span class="muted small">No moves yet. White starts${myColor === "w" ? " (you)" : ""}.</span>`;
     el.scrollTop = el.scrollHeight;
   }
 
   function renderChat() {
     const el = $("#ol-chat-log");
     if (!el) return;
-    el.innerHTML = chat.map((m) => (m.from === "sys" ? `<div class="sys">${escapeHtml(m.text)}</div>` : `<div class="${m.from}"><b>${m.from === "me" ? "You" : escapeHtml(oppName)}:</b> ${escapeHtml(m.text)}</div>`)).join("") || `<div class="muted small">Say hi 👋</div>`;
+    el.innerHTML = chat.map((m) => (m.from === "sys" ? `<div class="sys">${escapeHtml(m.text)}</div>` : `<div class="${m.from}"><b>${m.from === "me" ? "You" : escapeHtml(oppName)}:</b> ${escapeHtml(m.text)}</div>`)).join("") || `<div class="muted small">No messages yet</div>`;
     el.scrollTop = el.scrollHeight;
   }
 
@@ -572,17 +572,17 @@ export function createOnline(ctx) {
   $("#ol-copy").onclick = async () => {
     try {
       await navigator.clipboard.writeText(inviteLink());
-      toast("Link copied — send it to your friend");
+      toast("Link copied. Send it to your friend.");
     } catch {
       $("#ol-link").select();
       toast("Select the link and copy it");
     }
   };
-  $("#ol-share").onclick = () => navigator.share?.({ title: "Play chess with me", text: `Play chess with me — game code ${code}`, url: inviteLink() }).catch(() => {});
+  $("#ol-share").onclick = () => navigator.share?.({ title: "Play chess with me", text: `Play chess with me. Game code: ${code}`, url: inviteLink() }).catch(() => {});
   $("#ol-cancel").onclick = leave;
   $("#ol-resign").onclick = () => {
     if (phase !== "playing" || !confirm("Resign this game?")) return;
-    finish({ result: myColor === "w" ? "0-1" : "1-0", text: `You resigned — ${oppName} wins` }, { tell: { t: "resign" } });
+    finish({ result: myColor === "w" ? "0-1" : "1-0", text: `You resigned. ${oppName} wins.` }, { tell: { t: "resign" } });
   };
   $("#ol-draw").onclick = () => {
     if (!connected() || phase !== "playing") return;
