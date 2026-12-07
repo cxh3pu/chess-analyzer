@@ -34,6 +34,12 @@ puzzles or training, and see your latest numbers and games.
 
 Keys: ← → step through moves, Home / End jump to start / end, F flips the board.
 
+### Blindfold
+Tap the eye in the top bar (or Settings → Board → Blindfold) to hide **all pieces** or only **the opponent's**.
+The pieces are still there: tap a square to pick up what's on it (it appears while you hold it), then tap or drag
+to move. The last move and checks stay highlighted. **Hold to peek** under the board (or hold the space bar)
+shows everything for a moment. Works in every mode — games, coach, puzzles, openings, endgames.
+
 ### Coach game and Best-move challenge
 Open them from **Home → Learn by playing** or **Play → ⋯**.
 

@@ -104,6 +104,7 @@ export const DEFAULTS = {
   animate: true,            // slide pieces when moving
   sound: true,              // move sounds
   showDests: true,          // dots on the squares a picked-up piece can go to
+  blindfold: "off",         // "off", "all" (hide every piece) or "theirs" (hide the opponent's pieces)
 
   // Analysis
   depth: 18,                // how deep the engine thinks per position (10–30). Higher = stronger, slower.

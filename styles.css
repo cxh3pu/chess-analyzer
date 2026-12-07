@@ -445,3 +445,12 @@ legend { padding: 0 4px; font-weight: 600; }
 @keyframes bump { 40% { transform: scale(1.35); color: var(--accent); } }
 .scenario-banner { background: color-mix(in srgb, #5c8bb0 25%, var(--panel)); border-radius: 10px; padding: 10px 12px; font-size: 14px; }
 .mv .nag.good { color: #1baca6; }
+
+/* ---------- blindfold ---------- */
+.board.blind-all .sq .piece,
+.board.blind-theirs[data-orient="w"] .sq .piece.black,
+.board.blind-theirs[data-orient="b"] .sq .piece.white { opacity: 0; transition: opacity .15s; }
+.board.blind-all .sq.selected .piece, .board.blind-theirs .sq.selected .piece,
+.board.peek .sq .piece { opacity: 1 !important; }
+.peek-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; font-size: 13px; color: var(--muted); }
+#btn-peek { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }

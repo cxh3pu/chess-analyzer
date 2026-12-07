@@ -56,6 +56,12 @@ function applyLook() {
   document.body.classList.toggle("hide-evalbar", !s.showEvalBar);
   boardEl.classList.toggle("show-coords", s.showCoords);
   boardEl.classList.toggle("show-dests", s.showDests);
+  const blind = ["all", "theirs"].includes(s.blindfold) ? s.blindfold : "off";
+  boardEl.classList.toggle("blind-all", blind === "all");
+  boardEl.classList.toggle("blind-theirs", blind === "theirs");
+  $("#peek-bar").hidden = blind === "off";
+  $("#blind-label").textContent = blind === "all" ? "Blindfold: all hidden" : "Blindfold: opponent hidden";
+  renderBlindBtn();
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", c.page);
   renderSoundBtn();
   board.animate = s.animate;
@@ -140,6 +146,46 @@ function renderSoundBtn() {
   b.innerHTML = ctx.settings.sound ? ICON_ON : ICON_OFF;
   b.title = ctx.settings.sound ? "Sound is on — tap to mute" : "Sound is off — tap to turn on";
 }
+// Blindfold on/off in the top bar, and hold-to-peek
+const ICON_EYE = `<svg viewBox="0 0 24 24"><path d="M12 5C6.5 5 2.7 9.4 1.5 12c1.2 2.6 5 7 10.5 7s9.3-4.4 10.5-7C21.3 9.4 17.5 5 12 5zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8z"/></svg>`;
+const ICON_BLIND = `<svg viewBox="0 0 24 24"><path d="M3 9c2 3 5.2 5 9 5s7-2 9-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M6 13.5L4.5 16M12 14v3M18 13.5l1.5 2.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+function renderBlindBtn() {
+  const b = $("#quick-blind");
+  const on = ctx.settings.blindfold && ctx.settings.blindfold !== "off";
+  b.innerHTML = on ? ICON_BLIND : ICON_EYE;
+  b.classList.toggle("active", on);
+  b.title = on ? "Blindfold is on — tap to show the pieces" : "Blindfold — tap to hide the pieces";
+}
+function setBlindfold(value) {
+  if (value !== "off") ctx.settings.lastBlindfold = value;
+  ctx.settings.blindfold = value;
+  ctx.saveSettings();
+  applyLook();
+  const f = $("#settings-form [name=blindfold]");
+  if (f) f.value = value;
+}
+$("#quick-blind").onclick = () => {
+  const on = ctx.settings.blindfold !== "off";
+  setBlindfold(on ? "off" : ctx.settings.lastBlindfold ?? "all");
+  toast(on ? "Blindfold off" : ctx.settings.blindfold === "all" ? "Blindfold on — tap a square to pick up its piece" : "Blindfold on — the opponent's pieces are hidden");
+};
+$("#btn-blind-off").onclick = () => setBlindfold("off");
+const peek = (on) => boardEl.classList.toggle("peek", on);
+const peekBtn = $("#btn-peek");
+peekBtn.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  peek(true);
+});
+for (const ev of ["pointerup", "pointerleave", "pointercancel"]) peekBtn.addEventListener(ev, () => peek(false));
+peekBtn.addEventListener("contextmenu", (e) => e.preventDefault());
+document.addEventListener("keydown", (e) => {
+  if (e.code === "Space" && ctx.settings.blindfold !== "off" && !e.target.matches("input, textarea, select, button")) {
+    e.preventDefault();
+    peek(true);
+  }
+});
+document.addEventListener("keyup", (e) => e.code === "Space" && peek(false));
+
 $("#quick-sound").onclick = () => {
   ctx.settings.sound = !ctx.settings.sound;
   ctx.saveSettings();

@@ -35,6 +35,7 @@ export class Board {
     this.showBadges = true;
 
     el.classList.add("board");
+    el.dataset.orient = "w";
     el.innerHTML = `<div class="squares"></div><svg class="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg><div class="badges" aria-live="polite"></div>`;
     this.badgesEl = el.querySelector(".badges");
     this.squaresEl = el.querySelector(".squares");
@@ -55,6 +56,7 @@ export class Board {
 
   setOrientation(color) {
     this.orientation = color;
+    this.el.dataset.orient = color;
     this.#layout();
     this.render();
     if (this.badge) this.setBadge(this.badge.square, this.badge.tag, { animate: false });

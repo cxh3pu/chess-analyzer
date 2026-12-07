@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1f1d1a">
   <title>Chess Analyzer</title>
-  <link rel="stylesheet" href="styles.css?v=bcb8c198">
+  <link rel="stylesheet" href="styles.css?v=35e2aa37">
   <!-- stamp:start (written by stamp.py — don't edit by hand) -->
-  <script type="importmap">{"imports": {"./config.js": "./config.js?v=f96799a3", "./vendor/chess.js": "./vendor/chess.js?v=802443be", "./js/analysis.js": "./js/analysis.js?v=9e56f127", "./js/app.js": "./js/app.js?v=2596eb87", "./js/board.js": "./js/board.js?v=d3b11748", "./js/coach.js": "./js/coach.js?v=a2611fcb", "./js/coords.js": "./js/coords.js?v=08e2c13e", "./js/editor.js": "./js/editor.js?v=8660f735", "./js/endgames.js": "./js/endgames.js?v=0d1ed9b7", "./js/engine.js": "./js/engine.js?v=2a89c864", "./js/home.js": "./js/home.js?v=fe205e53", "./js/judge.js": "./js/judge.js?v=0ff7ef8a", "./js/library.js": "./js/library.js?v=e3923676", "./js/openings.js": "./js/openings.js?v=d240a8e2", "./js/piece-classic.js": "./js/piece-classic.js?v=726fb62a", "./js/pieces.js": "./js/pieces.js?v=1ed80629", "./js/puzzles.js": "./js/puzzles.js?v=c9f063ba", "./js/report.js": "./js/report.js?v=9f521131", "./js/sound.js": "./js/sound.js?v=c890aa06", "./js/stats.js": "./js/stats.js?v=15e35e58", "./js/store.js": "./js/store.js?v=c73f29a5", "./js/tree.js": "./js/tree.js?v=9038de35", "./js/util.js": "./js/util.js?v=2049e950"}}</script>
+  <script type="importmap">{"imports": {"./config.js": "./config.js?v=8be41189", "./vendor/chess.js": "./vendor/chess.js?v=802443be", "./js/analysis.js": "./js/analysis.js?v=9e56f127", "./js/app.js": "./js/app.js?v=7887bd73", "./js/board.js": "./js/board.js?v=93c9addb", "./js/coach.js": "./js/coach.js?v=a2611fcb", "./js/coords.js": "./js/coords.js?v=08e2c13e", "./js/editor.js": "./js/editor.js?v=8660f735", "./js/endgames.js": "./js/endgames.js?v=0d1ed9b7", "./js/engine.js": "./js/engine.js?v=2a89c864", "./js/home.js": "./js/home.js?v=fe205e53", "./js/judge.js": "./js/judge.js?v=0ff7ef8a", "./js/library.js": "./js/library.js?v=e3923676", "./js/openings.js": "./js/openings.js?v=d240a8e2", "./js/piece-classic.js": "./js/piece-classic.js?v=726fb62a", "./js/pieces.js": "./js/pieces.js?v=1ed80629", "./js/puzzles.js": "./js/puzzles.js?v=c9f063ba", "./js/report.js": "./js/report.js?v=9f521131", "./js/sound.js": "./js/sound.js?v=c890aa06", "./js/stats.js": "./js/stats.js?v=15e35e58", "./js/store.js": "./js/store.js?v=c73f29a5", "./js/tree.js": "./js/tree.js?v=9038de35", "./js/util.js": "./js/util.js?v=2049e950"}}</script>
   <!-- stamp:end -->
 </head>
 <body data-mode="home">
@@ -25,6 +25,7 @@
       <button data-go="stats"><svg viewBox="0 0 24 24"><path d="M4 20V10h4v10zM10 20V4h4v16zM16 20v-7h4v7z"/></svg><span>Stats</span></button>
     </nav>
     <div class="top-actions">
+      <button id="quick-blind" class="icon-btn" title="Blindfold on/off" aria-label="Blindfold on/off"></button>
       <button id="quick-sound" class="icon-btn" title="Sound on/off" aria-label="Sound on/off"></button>
       <button data-go="settings" class="icon-btn" title="Settings" aria-label="Settings">
         <svg viewBox="0 0 24 24"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1L15 3.5h-4L10.7 6a7 7 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.3 2.5h4l.3-2.5a7 7 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
@@ -48,6 +49,11 @@
         </div>
       </div>
       <div id="clock-bottom" class="clock" hidden></div>
+      <div class="peek-bar" id="peek-bar" hidden>
+        <span id="blind-label">Blindfold</span>
+        <button class="btn small" id="btn-peek" title="Hold to see the pieces (or hold the space bar)">👁 Hold to peek</button>
+        <button class="btn small" id="btn-blind-off">Turn off</button>
+      </div>
       <div class="controls" id="nav-controls">
         <button class="btn icon" id="nav-start" title="Start (Home)" aria-label="Start">⏮</button>
         <button class="btn icon" id="nav-back" title="Back (←)" aria-label="Back">◀</button>
@@ -431,6 +437,14 @@
             <label class="switch-row"><span>Coordinates (a–h, 1–8)</span><span class="switch"><input type="checkbox" name="showCoords"><span class="track"></span></span></label>
             <label class="switch-row"><span>Engine arrows on the board</span><span class="switch"><input type="checkbox" name="showArrows"><span class="track"></span></span></label>
             <label class="switch-row"><span>Evaluation bar</span><span class="switch"><input type="checkbox" name="showEvalBar"><span class="track"></span></span></label>
+            <label class="stack">Blindfold
+              <select name="blindfold">
+                <option value="off">Off — show all pieces</option>
+                <option value="all">Hide all pieces</option>
+                <option value="theirs">Hide the opponent's pieces only</option>
+              </select>
+              <span class="muted small">Pieces are invisible but still there: tap a square to pick up what's on it (it shows while you hold it), then tap or drag to move. Last move and check stay highlighted.</span>
+            </label>
             <label class="switch-row"><span>Show legal moves (dots)</span><span class="switch"><input type="checkbox" name="showDests"><span class="track"></span></span></label>
             <label class="stack"><span>Piece size: <b data-out="pieceSize"></b>%</span><input type="range" name="pieceSize" min="50" max="100"></label>
           </article>
@@ -573,6 +587,6 @@
       document.body.appendChild(d);
     }, true);
   </script>
-  <script type="module" src="js/app.js?v=2596eb87"></script>
+  <script type="module" src="js/app.js?v=7887bd73"></script>
 </body>
 </html>
