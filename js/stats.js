@@ -205,6 +205,72 @@ export function createStats(ctx) {
   }
   let batch = null;
   const impStatus = (t) => ($("#imp-status").textContent = t);
+
+  // Automatic import: checks for new games now and then, reviews them while the engine is free
+  const IDLE = new Set(["home", "stats", "settings"]); // pages that don't use the engine
+  const CHECK_EVERY = 30 * 60 * 1000;
+  let auto = { on: false, last: 0, added: 0, ...load("autoImport", {}) };
+  const saveAuto = () => saveKey("autoImport", auto);
+  const clock = (t) => new Date(t).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit", hour12: false });
+  function renderAuto() {
+    $("#imp-auto").checked = auto.on;
+    const from = load("importFrom", null);
+    $("#imp-auto-status").textContent = !auto.on
+      ? "When this is on, the app checks for new games when it opens and every 30 minutes while it's open, then reviews them while you're on Home, Stats or Settings."
+      : `On for ${from?.user} on ${SITES[from?.site] ?? ""}. ` +
+        (auto.last ? `Last checked at ${clock(auto.last)}${auto.added ? `, ${auto.added} new game${auto.added === 1 ? "" : "s"}` : ", nothing new"}.` : "Checking soon.") +
+        " Checks when the app opens and every 30 minutes.";
+  }
+  $("#imp-auto").onchange = () => {
+    const site = $("#imp-site").value;
+    const user = $("#imp-user").value.trim();
+    if ($("#imp-auto").checked && !user) {
+      $("#imp-auto").checked = false;
+      return impStatus("Enter your username first, then switch this on.");
+    }
+    if ($("#imp-auto").checked) saveKey("importFrom", { site, user });
+    auto = { ...auto, on: $("#imp-auto").checked, last: 0 };
+    saveAuto();
+    renderAuto();
+    if (auto.on) autoCheck();
+  };
+
+  /** Fetches new games if automatic import is on and it's time. Quiet unless it finds something. */
+  async function autoCheck({ force = false } = {}) {
+    const from = load("importFrom", null);
+    if (!auto.on || !from || autoCheck.busy || !navigator.onLine) return;
+    if (!force && Date.now() - auto.last < CHECK_EVERY - 60000) return;
+    autoCheck.busy = true;
+    try {
+      const items = await fetchGames(from.site, from.user, 25);
+      const r = saveImported(from.site, from.user, items);
+      auto = { ...auto, last: Date.now(), added: r.added };
+      saveAuto();
+      if (r.added) {
+        toast(`${r.added} new ${SITES[from.site]} game${r.added === 1 ? "" : "s"} imported. Reviewing ${r.added === 1 ? "it" : "them"} now.`, 3500);
+        if (document.body.dataset.mode === "stats" && tab === "games") renderGames();
+      }
+    } catch {
+      // try again at the next check; nothing to tell the user unless they look
+      auto = { ...auto, last: Date.now(), added: 0 };
+      saveAuto();
+    } finally {
+      autoCheck.busy = false;
+      renderAuto();
+      renderImport();
+    }
+    if (IDLE.has(document.body.dataset.mode)) reviewImported({ quiet: true });
+  }
+
+  /** Called on every page change: pause the background review on pages that use the engine, resume on the others. */
+  function onPageChange(name) {
+    if (!auto.on) return;
+    if (!IDLE.has(name) && batch) {
+      batch.stop = true;
+      batch.paused = true;
+      ctx.engine.stop();
+    } else if (IDLE.has(name) && !batch && unreviewedImports().length) setTimeout(() => IDLE.has(document.body.dataset.mode) && reviewImported({ quiet: true }), 800);
+  }
   function renderImport() {
     const n = unreviewedImports().length;
     $("#imp-review").hidden = !n || !!batch;
@@ -248,10 +314,10 @@ export function createStats(ctx) {
     renderImport();
   };
 
-  async function reviewImported() {
+  async function reviewImported({ quiet = false } = {}) {
     const games = unreviewedImports();
     if (!games.length || batch) return renderImport();
-    batch = { stop: false };
+    batch = { stop: false, paused: false };
     renderImport();
     const depth = Math.min(ctx.settings.reviewDepth, 12);
     let done = 0, mistakes = 0, paused = false;
@@ -270,13 +336,19 @@ export function createStats(ctx) {
     }
     const left = unreviewedImports().length;
     const stopped = batch.stop;
+    const autoPaused = batch.paused;
     batch = null;
     if (stopped) paused = false;
-    impStatus(
+    const msg =
       `Reviewed ${done} game${done === 1 ? "" : "s"}` +
-        (mistakes ? `. ${mistakes} mistake${mistakes === 1 ? "" : "s"} added to Train → Mistakes` : "") +
-        (left ? `. ${left} still to review${paused ? ": the engine was needed elsewhere" : ""}. Press Review to carry on.` : ". Your strength report now includes them."),
-    );
+      (mistakes ? `. ${mistakes} mistake${mistakes === 1 ? "" : "s"} added to Train → Mistakes` : "") +
+      (!left
+        ? ". Your strength report now includes them."
+        : autoPaused
+          ? `. ${left} still to review: paused while the engine is in use. It carries on when you're back on Home, Stats or Settings.`
+          : `. ${left} still to review${paused ? ": the engine was needed elsewhere" : ""}. Press Review to carry on.`);
+    impStatus(msg);
+    if (quiet && !left && done && !(document.body.dataset.mode === "stats" && tab === "games")) toast(msg.replace(". Your strength report now includes them.", "."), 4000);
     renderImport();
   }
   $("#imp-review").onclick = reviewImported;
@@ -367,7 +439,10 @@ export function createStats(ctx) {
     enter(args = {}) {
       showTab(args.tab ?? "overview");
       renderImport();
+      renderAuto();
     },
+    autoCheck,
+    onPageChange,
     exit() {},
   };
 }

@@ -135,7 +135,9 @@ the top of the panel; Train remembers the last one you used.
 - **Games** — every saved game, filter by won / lost / drawn / imported / not reviewed; open, review or delete.
   **Import your online games** brings in your last 10 to 100 games from Lichess or Chess.com by username and reviews
   them, so the strength report, your Rival and Train → Mistakes learn from how you really play. Your username goes
-  to the site you pick (Lichess is run from France, Chess.com from the USA), the same as visiting it.
+  to the site you pick (Lichess is run from France, Chess.com from the USA), the same as visiting it. Switch on
+  **Import my new games automatically** and it checks for new games when the app opens and every 30 minutes while
+  it's open, then reviews them while you're on Home, Stats or Settings (it pauses while you play or analyse).
 - **Data** — back up everything, restore a backup, download all games as PGN, reset puzzles / training, delete games.
 
 Everything is stored in your browser on that device. Use **Stats → Data → Download backup** to move it.

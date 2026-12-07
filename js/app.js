@@ -159,6 +159,7 @@ ctx.switchMode = (name, args, { fromHistory = false, replace = false } = {}) => 
   if (name === "train") name = load("lastTrain", "openings");
   if (!modes[name]) return;
   if (TRAIN.includes(name)) save("lastTrain", name);
+  modes.stats?.onPageChange(name);
   active?.exit();
   activeName = name;
   active = modes[name];
@@ -268,6 +269,12 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
     .catch(() => renderOffline("Offline copy unavailable in this browser."));
 } else renderOffline("This browser can't keep an offline copy.");
 addEventListener("offline", () => toast("You're offline. Everything except online games still works."));
+
+// Automatic import of your online games (Stats → Games): on start, every 30 minutes, and when the connection or the app comes back
+setTimeout(() => modes.stats.autoCheck(), 4000);
+setInterval(() => modes.stats.autoCheck(), 5 * 60 * 1000);
+addEventListener("online", () => modes.stats.autoCheck());
+document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && modes.stats.autoCheck());
 
 // Blindfold on/off in the top bar, and hold-to-peek
 const ICON_EYE = `<svg viewBox="0 0 24 24"><path d="M12 5C6.5 5 2.7 9.4 1.5 12c1.2 2.6 5 7 10.5 7s9.3-4.4 10.5-7C21.3 9.4 17.5 5 12 5zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8z"/></svg>`;
