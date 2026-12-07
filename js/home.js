@@ -120,6 +120,10 @@ export function createHome(ctx, analysis) {
     ctx.switchMode("analysis");
     analysis.quickGame();
   };
+  $("#home-blind").onclick = () => {
+    ctx.switchMode("analysis");
+    analysis.openBlindGameDialog();
+  };
   $("#home-new").onclick = () => {
     ctx.switchMode("analysis");
     analysis.openNewGameDialog();

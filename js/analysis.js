@@ -658,6 +658,10 @@ export function createAnalysis(ctx) {
     savedOnEnd = true;
     stopClock();
     play("end");
+    if (ctx.gameBlind) {
+      ctx.setGameBlind(null);
+      setTimeout(() => toast("Game over. Here's the board."), 300);
+    }
     persistGame();
     if (bot?.rival && tree.mainline().length > 2) {
       const r = recordRivalResult(bot, pgnResult(), playerColor);
@@ -846,6 +850,7 @@ export function createAnalysis(ctx) {
   // ---------------------------------------------------------------- games
 
   function resetGameState() {
+    ctx.setGameBlind(null);
     thinkToken++;
     thinking = false;
     engine.stop();
@@ -862,8 +867,9 @@ export function createAnalysis(ctx) {
     board.setMarks({});
   }
 
-  function newGame({ newMode, color, fen, tc, botId = null, botObj = null }) {
+  function newGame({ newMode, color, fen, tc, botId = null, botObj = null, blind = null }) {
     resetGameState();
+    if (newMode === "play") ctx.setGameBlind(blind);
     bot = newMode === "play" ? botObj ?? (botId ? BOTS.find((b) => b.id === botId) ?? null : null) : null;
     mode = newMode;
     playerColor = color;
@@ -929,7 +935,10 @@ export function createAnalysis(ctx) {
     const syncPlayOpts = () => ($("#new-play-opts").disabled = form.elements.mode.value !== "play");
     lvl.oninput = () => ($("#new-level-out").textContent = lvl.value);
     form.addEventListener("change", syncPlayOpts);
-    $("#btn-new").onclick = () => {
+    const openNew = (blind) => {
+      $("#new-title").textContent = blind === "off" ? "New game" : "Blindfold game";
+      form.elements.mode.value = "play";
+      form.elements.blind.value = blind;
       lvl.value = settings().computerLevel;
       $("#new-level-out").textContent = lvl.value;
       form.elements.help.checked = settings().helpDuringPlay;
@@ -938,6 +947,9 @@ export function createAnalysis(ctx) {
       syncPlayOpts();
       dlg.showModal();
     };
+    $("#btn-new").onclick = () => openNew("off");
+    $("#btn-new-blind").onclick = () => openNew(settings().lastBlindfold ?? "all");
+    $("#btn-start-blind").onclick = () => openNew(settings().lastBlindfold ?? "all");
     dlg.addEventListener("close", () => {
       if (dlg.returnValue !== "ok") return;
       const f = form.elements;
@@ -949,7 +961,11 @@ export function createAnalysis(ctx) {
       ctx.saveSettings();
       let color = f.color.value;
       if (color === "random") color = Math.random() < 0.5 ? "w" : "b";
-      newGame({ newMode: f.mode.value, color, fen: fen || undefined, tc: f.mode.value === "play" ? f.time.value : "none" });
+      const blind = f.mode.value === "play" ? f.blind.value : "off";
+      if (blind !== "off") ctx.settings.lastBlindfold = blind;
+      ctx.saveSettings();
+      newGame({ newMode: f.mode.value, color, fen: fen || undefined, tc: f.mode.value === "play" ? f.time.value : "none", blind });
+      if (blind !== "off") toast(blind === "all" ? "Blindfold game. Tap a square to pick up its piece, or type or say your move." : "Blindfold game. The opponent's pieces are hidden.", 3500);
     });
 
     const imp = $("#dlg-import");
@@ -1092,6 +1108,7 @@ export function createAnalysis(ctx) {
     currentFen: () => current.fen,
     quickGame,
     openNewGameDialog: () => $("#btn-new").click(),
+    openBlindGameDialog: () => $("#btn-new-blind").click(),
     dests,
     onMove,
     enter(args = {}) {
@@ -1108,10 +1125,10 @@ export function createAnalysis(ctx) {
         }
       } else if (args.rival) {
         const r = rivalBot();
-        newGame({ newMode: "play", color: args.color ?? "w", tc: args.tc ?? "none", botObj: r });
+        newGame({ newMode: "play", color: args.color ?? "w", tc: args.tc ?? "none", botObj: r, blind: args.blind });
         toast(`Rival (${r.rating}): “${r.hello}”`, 3000);
       } else if (args.botId) {
-        newGame({ newMode: "play", color: args.color ?? "w", tc: args.tc ?? "none", botId: args.botId });
+        newGame({ newMode: "play", color: args.color ?? "w", tc: args.tc ?? "none", botId: args.botId, blind: args.blind });
         const b = BOTS.find((x) => x.id === args.botId);
         if (b?.hello) toast(`${b.name}: “${b.hello}”`, 3000);
       } else if (args.pgn) {
@@ -1129,6 +1146,7 @@ export function createAnalysis(ctx) {
       } else {
         board.setOrientation(mode === "play" ? playerColor : board.orientation);
       }
+      if (gameInProgress()) ctx.pauseGameBlind(false);
       if (clock?.running && gameInProgress()) {
         clock.last = performance.now();
         clockTimer ??= setInterval(tickClock, 100);
@@ -1141,6 +1159,7 @@ export function createAnalysis(ctx) {
     },
     exit() {
       active = false;
+      ctx.pauseGameBlind(true);
       setPremove(null);
       engine.stop();
       if (thinking) {

@@ -357,7 +357,7 @@ export function createRival(ctx) {
   $("#rv-play").onclick = () => {
     let color = $("#rv-color").value;
     if (color === "random") color = Math.random() < 0.5 ? "w" : "b";
-    ctx.switchMode("analysis", { rival: true, color, tc: $("#rv-tc").value });
+    ctx.switchMode("analysis", { rival: true, color, tc: $("#rv-tc").value, blind: $("#rv-blind").value });
   };
 
   return {

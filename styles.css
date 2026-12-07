@@ -450,8 +450,13 @@ legend { padding: 0 4px; font-weight: 600; }
 .board.blind-all .sq .piece,
 .board.blind-theirs[data-orient="w"] .sq .piece.black,
 .board.blind-theirs[data-orient="b"] .sq .piece.white { opacity: 0; transition: opacity .15s; }
-.board.blind-all .sq.selected .piece, .board.blind-theirs .sq.selected .piece,
-.board.peek .sq .piece { opacity: 1 !important; }
+/* a piece stays invisible when picked up or dragged: only the square and the box show */
+.board.blind-all .drag-ghost .piece,
+.board.blind-theirs[data-orient="w"] .drag-ghost .piece.black,
+.board.blind-theirs[data-orient="b"] .drag-ghost .piece.white { opacity: 0; }
+.board.blind-all .drag-ghost { border: 3px solid var(--accent); border-radius: 4px; background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.board.blind-all .sq.selected::before { box-shadow: inset 0 0 0 3px var(--accent); }
+.board.peek .sq .piece, .board.peek .drag-ghost .piece { opacity: 1 !important; }
 .peek-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; font-size: 13px; color: var(--muted); }
 #btn-peek { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 

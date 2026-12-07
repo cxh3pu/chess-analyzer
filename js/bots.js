@@ -79,7 +79,7 @@ export function createBots(ctx) {
     if (!id) return;
     let color = $("#bot-color").value;
     if (color === "random") color = Math.random() < 0.5 ? "w" : "b";
-    ctx.switchMode("analysis", { botId: id, color, tc: $("#bot-tc").value });
+    ctx.switchMode("analysis", { botId: id, color, tc: $("#bot-tc").value, blind: $("#bot-blind").value });
   });
 
   return { dests: () => [], onMove() {}, enter: render, exit() {} };

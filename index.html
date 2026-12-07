@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#1f1d1a">
   <title>Chess Analyzer</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=c6e04de8">
+  <link rel="stylesheet" href="styles.css?v=c8f559c8">
   <!-- stamp:start (written by stamp.py — don't edit by hand) -->
-  <script type="importmap">{"imports": {"./config.js": "./config.js?v=ccf06bab", "./vendor/chess.js": "./vendor/chess.js?v=802443be", "./js/analysis.js": "./js/analysis.js?v=21fecdbb", "./js/app.js": "./js/app.js?v=5caa1b36", "./js/bank.js": "./js/bank.js?v=8c97c3d0", "./js/board.js": "./js/board.js?v=2f5abc2b", "./js/bots.js": "./js/bots.js?v=96655c53", "./js/coach.js": "./js/coach.js?v=1f2c5a4b", "./js/coords.js": "./js/coords.js?v=7ac4ef6d", "./js/editor.js": "./js/editor.js?v=8660f735", "./js/endgames.js": "./js/endgames.js?v=0d1ed9b7", "./js/engine.js": "./js/engine.js?v=6d510a86", "./js/home.js": "./js/home.js?v=7e3600bd", "./js/judge.js": "./js/judge.js?v=66c83e21", "./js/library.js": "./js/library.js?v=9f9b107a", "./js/net.js": "./js/net.js?v=e8a35ab5", "./js/online.js": "./js/online.js?v=baedbef2", "./js/openings.js": "./js/openings.js?v=d240a8e2", "./js/piece-classic.js": "./js/piece-classic.js?v=726fb62a", "./js/pieces.js": "./js/pieces.js?v=1ed80629", "./js/puzzles.js": "./js/puzzles.js?v=c9f063ba", "./js/report.js": "./js/report.js?v=9f521131", "./js/review.js": "./js/review.js?v=5357907b", "./js/rival.js": "./js/rival.js?v=0a067365", "./js/sound.js": "./js/sound.js?v=c890aa06", "./js/stats.js": "./js/stats.js?v=66bdcd91", "./js/store.js": "./js/store.js?v=c73f29a5", "./js/tree.js": "./js/tree.js?v=9038de35", "./js/util.js": "./js/util.js?v=eea3e74a", "./js/voice.js": "./js/voice.js?v=5b4fc52d"}}</script>
+  <script type="importmap">{"imports": {"./config.js": "./config.js?v=ccf06bab", "./vendor/chess.js": "./vendor/chess.js?v=802443be", "./js/analysis.js": "./js/analysis.js?v=9bd86f9c", "./js/app.js": "./js/app.js?v=a0cd7547", "./js/bank.js": "./js/bank.js?v=8c97c3d0", "./js/board.js": "./js/board.js?v=2f5abc2b", "./js/bots.js": "./js/bots.js?v=2e9d70b6", "./js/coach.js": "./js/coach.js?v=1f2c5a4b", "./js/coords.js": "./js/coords.js?v=7ac4ef6d", "./js/editor.js": "./js/editor.js?v=8660f735", "./js/endgames.js": "./js/endgames.js?v=0d1ed9b7", "./js/engine.js": "./js/engine.js?v=6d510a86", "./js/home.js": "./js/home.js?v=829b6d4f", "./js/judge.js": "./js/judge.js?v=66c83e21", "./js/library.js": "./js/library.js?v=9f9b107a", "./js/net.js": "./js/net.js?v=e8a35ab5", "./js/online.js": "./js/online.js?v=baedbef2", "./js/openings.js": "./js/openings.js?v=d240a8e2", "./js/piece-classic.js": "./js/piece-classic.js?v=726fb62a", "./js/pieces.js": "./js/pieces.js?v=1ed80629", "./js/puzzles.js": "./js/puzzles.js?v=c9f063ba", "./js/report.js": "./js/report.js?v=9f521131", "./js/review.js": "./js/review.js?v=5357907b", "./js/rival.js": "./js/rival.js?v=28f33479", "./js/sound.js": "./js/sound.js?v=c890aa06", "./js/stats.js": "./js/stats.js?v=66bdcd91", "./js/store.js": "./js/store.js?v=c73f29a5", "./js/tree.js": "./js/tree.js?v=9038de35", "./js/util.js": "./js/util.js?v=eea3e74a", "./js/voice.js": "./js/voice.js?v=5b4fc52d"}}</script>
   <!-- stamp:end -->
 </head>
 <body data-mode="home">
@@ -133,6 +133,7 @@
         <div class="two-col">
           <label class="stack">You play <select id="rv-color"><option value="random">Random</option><option value="w">White</option><option value="b">Black</option></select></label>
           <label class="stack">Clock <select id="rv-tc"><option value="none">No clock</option><option value="5+3">5 + 3</option><option value="10+5" selected>10 + 5</option><option value="15+10">15 + 10</option><option value="30+0">30 min</option></select></label>
+          <label class="stack">Blindfold <select id="rv-blind"><option value="off">Off</option><option value="all">Hide all pieces</option><option value="theirs">Hide the opponent's pieces</option></select></label>
         </div>
         <div class="row"><button class="btn" id="rv-play">Play your Rival</button><button class="btn" id="rv-test">Take the strength test</button></div>
         <p class="muted small" id="rv-hint"></p>
@@ -155,6 +156,7 @@
       <div class="row">
         <label class="stack">You play <select id="bot-color"><option value="random">Random</option><option value="w">White</option><option value="b">Black</option></select></label>
         <label class="stack">Clock <select id="bot-tc"><option value="none">No clock</option><option value="3+2">3 + 2</option><option value="5+3">5 + 3</option><option value="10+5">10 + 5</option><option value="15+10">15 + 10</option><option value="30+0">30 min</option></select></label>
+        <label class="stack">Blindfold <select id="bot-blind"><option value="off">Off</option><option value="all">Hide all pieces</option><option value="theirs">Hide the opponent's pieces</option></select></label>
       </div>
       <div id="bot-grid" class="bot-grid"></div>
     </section>
@@ -175,6 +177,7 @@
             <button class="btn" data-go="rival">Your Rival</button>
             <button class="btn" data-go="bots">Choose a bot</button>
             <button class="btn" data-go="online">Play a friend</button>
+            <button class="btn" id="home-blind">Blindfold game</button>
             <button class="btn" id="home-new">Choose settings…</button>
             <button class="btn" id="home-resume" hidden>Resume game</button>
           </div>
@@ -221,6 +224,7 @@
           <summary class="btn" aria-label="More actions">⋯</summary>
           <div class="menu-list">
             <button id="btn-new">New game…</button>
+            <button id="btn-new-blind">Blindfold game…</button>
             <button id="btn-import">Import PGN / FEN…</button>
             <button id="btn-export">Export or save…</button>
             <button id="btn-editor">Set up a position</button>
@@ -243,7 +247,7 @@
 
       <div id="start-box" class="card cta" hidden>
         <p>Free board. Move either side, or play the computer.</p>
-        <div class="row"><button id="btn-start-play" class="btn primary">Play the computer</button></div>
+        <div class="row"><button id="btn-start-play" class="btn primary">Play the computer</button><button id="btn-start-blind" class="btn">Blindfold game</button></div>
       </div>
 
       <div id="game-report" class="card" hidden></div>
@@ -568,7 +572,7 @@
                 <option value="all">Hide all pieces</option>
                 <option value="theirs">Hide the opponent's pieces only</option>
               </select>
-              <span class="muted small">Pieces are invisible but still there: tap a square to pick up what's on it (it shows while you hold it), then tap or drag to move. Last move and check stay highlighted.</span>
+              <span class="muted small">Pieces are invisible but still there: tap a square to pick up what's on it (the square lights up, the piece stays hidden), then tap or drag to move. To hide the pieces for one game only, start a Blindfold game on the Play page. Last move and check stay highlighted.</span>
             </label>
             <label class="switch-row"><span>Read the opponent's moves aloud in blindfold</span><span class="switch"><input type="checkbox" name="speakMoves"><span class="track"></span></span></label>
             <p class="muted small">Speak moves (under the board in blindfold) uses your browser's speech recognition. In Chrome and Edge what you say is sent to Google or Microsoft to be turned into text, and only while the mic is on. Firefox doesn't support it — type moves instead.</p>
@@ -643,7 +647,7 @@
   <!-- New game -->
   <dialog id="dlg-new">
     <form method="dialog">
-      <h2>New game</h2>
+      <h2 id="new-title">New game</h2>
       <fieldset>
         <legend>Mode</legend>
         <label><input type="radio" name="mode" value="play" checked> Play against the computer</label>
@@ -669,6 +673,9 @@
             <option value="15+10">15 min + 10 s</option>
             <option value="30+0">30 min (classical)</option>
           </select>
+        </label>
+        <label class="stack">Blindfold
+          <select name="blind"><option value="off">Off</option><option value="all">Hide all pieces</option><option value="theirs">Hide the opponent's pieces</option></select>
         </label>
         <label><input type="checkbox" name="help"> Engine help during play</label>
       </fieldset>
@@ -722,6 +729,6 @@
       document.body.appendChild(d);
     }, true);
   </script>
-  <script type="module" src="js/app.js?v=5caa1b36"></script>
+  <script type="module" src="js/app.js?v=a0cd7547"></script>
 </body>
 </html>

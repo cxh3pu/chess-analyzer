@@ -62,7 +62,7 @@ function applyLook() {
   document.body.classList.toggle("hide-evalbar", !s.showEvalBar);
   boardEl.classList.toggle("show-coords", s.showCoords);
   boardEl.classList.toggle("show-dests", s.showDests);
-  const blind = ["all", "theirs"].includes(s.blindfold) ? s.blindfold : "off";
+  const blind = blindValue();
   boardEl.classList.toggle("blind-all", blind === "all");
   boardEl.classList.toggle("blind-theirs", blind === "theirs");
   $("#peek-bar").hidden = blind === "off";
@@ -212,11 +212,34 @@ const ICON_EYE = `<svg viewBox="0 0 24 24"><path d="M12 5C6.5 5 2.7 9.4 1.5 12c1
 const ICON_BLIND = `<svg viewBox="0 0 24 24"><path d="M3 9c2 3 5.2 5 9 5s7-2 9-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M6 13.5L4.5 16M12 14v3M18 13.5l1.5 2.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
 function renderBlindBtn() {
   const b = $("#quick-blind");
-  const on = ctx.settings.blindfold && ctx.settings.blindfold !== "off";
+  const on = blindValue() !== "off";
   b.innerHTML = on ? ICON_BLIND : ICON_EYE;
   b.classList.toggle("active", on);
   b.title = on ? "Blindfold on. Tap to show the pieces." : "Blindfold. Tap to hide the pieces.";
 }
+// A blindfold game hides the pieces for that game only, without changing the saved setting.
+ctx.gameBlind = null; // what the blindfold game started with: "all" | "theirs" | null
+ctx.blindOverride = null; // what's in force for it now ("off" once you reveal the board)
+let heldOverride = null;
+function blindValue() {
+  const v = ctx.blindOverride ?? ctx.settings.blindfold;
+  return ["all", "theirs"].includes(v) ? v : "off";
+}
+ctx.setGameBlind = (v) => {
+  ctx.gameBlind = v && v !== "off" ? v : null;
+  ctx.blindOverride = ctx.gameBlind;
+  heldOverride = null;
+  applyLook();
+};
+// leaving the game page puts the saved setting back; coming back restores the game's
+ctx.pauseGameBlind = (paused) => {
+  if (!ctx.gameBlind) return;
+  if (paused) {
+    heldOverride = ctx.blindOverride;
+    ctx.blindOverride = null;
+  } else ctx.blindOverride = heldOverride ?? ctx.gameBlind;
+  applyLook();
+};
 function setBlindfold(value) {
   if (value !== "off") ctx.settings.lastBlindfold = value;
   ctx.settings.blindfold = value;
@@ -226,11 +249,21 @@ function setBlindfold(value) {
   if (f) f.value = value;
 }
 $("#quick-blind").onclick = () => {
+  if (ctx.gameBlind && ctx.blindOverride !== null) {
+    ctx.blindOverride = blindValue() === "off" ? ctx.gameBlind : "off";
+    applyLook();
+    return toast(ctx.blindOverride === "off" ? "Pieces shown for the rest of this game" : "Blindfold back on");
+  }
   const on = ctx.settings.blindfold !== "off";
   setBlindfold(on ? "off" : ctx.settings.lastBlindfold ?? "all");
   toast(on ? "Blindfold off" : ctx.settings.blindfold === "all" ? "Blindfold on. Tap a square to pick up its piece." : "Blindfold on. The opponent's pieces are hidden.");
 };
-$("#btn-blind-off").onclick = () => setBlindfold("off");
+$("#btn-blind-off").onclick = () => {
+  if (ctx.gameBlind && ctx.blindOverride !== null) {
+    ctx.blindOverride = "off";
+    applyLook();
+  } else setBlindfold("off");
+};
 const peek = (on) => boardEl.classList.toggle("peek", on);
 const peekBtn = $("#btn-peek");
 peekBtn.addEventListener("pointerdown", (e) => {
