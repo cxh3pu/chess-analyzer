@@ -89,13 +89,14 @@ const board = new Board(boardEl, {
 });
 ctx.board = board;
 if (!ENGINES[ctx.settings.engine]) ctx.settings.engine = DEFAULTS.engine;
-ctx.engine = new Engine(ENGINES[ctx.settings.engine].file);
+ctx.engine = new Engine(ENGINES.lite.file);
+if (ctx.settings.engine !== "lite") ctx.engine.switchTo(ENGINES[ctx.settings.engine].file, { canLimit: ENGINES[ctx.settings.engine].limits !== false });
 ctx.engine.onfail = () => {
   if (ctx.settings.engine === "lite") return;
   toast(`${ENGINES[ctx.settings.engine].name} couldn't start on this device — back to ${ENGINES.lite.name}.`, 4000);
   ctx.settings.engine = "lite";
   ctx.saveSettings();
-  ctx.engine.switchTo(ENGINES.lite.file);
+  ctx.engine.switchTo(ENGINES.lite.file, { canLimit: true });
   const f = document.querySelector("#settings-form [name=engine]");
   if (f) f.value = "lite";
   renderEngineNote();
@@ -108,9 +109,9 @@ function renderEngineNote() {
 async function useEngine(key) {
   const e = ENGINES[key];
   renderEngineNote();
-  if (ctx.engine.url === e.file) return;
+  if (ctx.engine.url === e.file) return ctx.engine.switchTo(e.file, { canLimit: e.limits !== false });
   const loading = setTimeout(() => toast(`Loading ${e.name} (${e.size})…`, 60000), 300);
-  await ctx.engine.switchTo(e.file);
+  await ctx.engine.switchTo(e.file, { canLimit: e.limits !== false });
   clearTimeout(loading);
   toast(`${e.name} ready`);
   for (const m of Object.values(modes)) m.onSettingsChanged?.("depth");

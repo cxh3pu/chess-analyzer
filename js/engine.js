@@ -6,6 +6,9 @@ export class Engine {
     this.job = null;
     this.pending = null;
     this.onfail = null; // called if an engine can't load (e.g. out of memory)
+    this.canLimit = true; // engine understands Skill Level / UCI_Elo
+    this.helper = null; // a Stockfish for weakened play when this engine can't do it
+    this.helperUrl = url;
     this.#start(url);
   }
 
@@ -14,7 +17,7 @@ export class Engine {
     this.loaded = false;
     this.worker = new Worker(url);
     const worker = this.worker;
-    this.worker.onmessage = (e) => worker === this.worker && this.#onLine(String(e.data));
+    this.worker.onmessage = (e) => worker === this.worker && this.#onLine(String(e.data).trim());
     this.worker.onerror = (e) => {
       console.error("Engine failed to load", e);
       if (worker === this.worker) this.onfail?.(url);
@@ -23,8 +26,16 @@ export class Engine {
     this.#send("uci");
   }
 
-  /** Swaps to another engine (a UCI worker script). Any search in progress is cancelled. */
-  switchTo(url) {
+  /**
+   * Swaps to another engine (a UCI worker script). Any search in progress is cancelled.
+   * canLimit: false = it can't play weaker on purpose; such searches go to a Stockfish helper.
+   */
+  switchTo(url, { canLimit = true } = {}) {
+    this.canLimit = canLimit;
+    if (canLimit && this.helper) {
+      this.helper.worker.terminate();
+      this.helper = null;
+    }
     if (url === this.url) return this.ready;
     this.stop();
     if (this.job) {
@@ -49,6 +60,10 @@ export class Engine {
    * Resolves to { best, lines, cancelled }. Scores are from White's point of view.
    */
   run(fen, opts, onUpdate) {
+    if (!this.canLimit && (opts.elo || (opts.skill ?? 20) < 20)) {
+      this.helper ??= new Engine(this.helperUrl);
+      return this.helper.run(fen, opts, onUpdate);
+    }
     return new Promise((resolve) => {
       if (this.pending) this.pending.resolve({ cancelled: true, lines: [], best: null });
       this.pending = { fen, opts, onUpdate, resolve, lines: [], cancelled: false };
@@ -58,6 +73,7 @@ export class Engine {
   }
 
   stop() {
+    this.helper?.stop();
     if (this.pending) {
       this.pending.resolve({ cancelled: true, lines: [], best: null });
       this.pending = null;

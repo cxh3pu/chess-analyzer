@@ -133,7 +133,10 @@ Everything is stored in your browser on that device. Use **Stats → Data → Do
 ### Engines
 *Settings → Analysis → Engine*: **Stockfish 19 Lite** (default, 2 MB, fast — good for phones) or **Stockfish 19
 Full** (the full-size network, strongest, a one-time 99 MB download — use Wi-Fi). If the Full engine can't start on a
-device, the app switches back to Lite by itself. The bots and the Rival play the same way with either.
+device, the app switches back to Lite by itself. **Lozza 11** is a different engine altogether — written from
+scratch in JavaScript by Colin Jenkins, with its own self-taught network — so it sometimes judges a position
+differently; comparing the two is a good way to see that "best move" isn't always clear-cut. Lozza can't play weaker
+on purpose, so the bots, your Rival and computer levels below 20 always use Stockfish.
 
 ### Settings
 Everything can be switched off: sounds, sliding pieces, coordinates, engine arrows, eval bar, legal-move dots,
@@ -200,6 +203,7 @@ Everything here is free to use. If you **publish** the app, keep these notices:
 | Part | Licence | What to do if you publish |
 |---|---|---|
 | Stockfish 19 Lite and Full (`vendor/stockfish/`) | GPL-3.0 | Keep `Copying.txt`; link to https://github.com/nmrugg/stockfish.js for the source |
+| Lozza 11 (`vendor/lozza/`) | Free to use ("use as you like") | Keep `vendor/lozza/LICENCE.txt`; the author asks for an email if you use it |
 | chess.js | BSD-2-Clause | Keep `vendor/chess.js.LICENSE.txt` |
 | Classic pieces (cburnett), Merida | GPLv2+ | Credit Colin M.L. Burnett / Armando Hernandez Marroquin |
 | Chessnut pieces | Apache 2.0 | Credit Alexis Luengas |

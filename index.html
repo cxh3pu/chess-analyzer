@@ -7,7 +7,7 @@
   <title>Chess Analyzer</title>
   <link rel="stylesheet" href="styles.css?v=58d813e9">
   <!-- stamp:start (written by stamp.py — don't edit by hand) -->
-  <script type="importmap">{"imports": {"./config.js": "./config.js?v=7a58498d", "./vendor/chess.js": "./vendor/chess.js?v=802443be", "./js/analysis.js": "./js/analysis.js?v=d7202654", "./js/app.js": "./js/app.js?v=958863b8", "./js/bank.js": "./js/bank.js?v=8c97c3d0", "./js/board.js": "./js/board.js?v=2f5abc2b", "./js/bots.js": "./js/bots.js?v=0fdda3e4", "./js/coach.js": "./js/coach.js?v=4f26d99e", "./js/coords.js": "./js/coords.js?v=7ac4ef6d", "./js/editor.js": "./js/editor.js?v=8660f735", "./js/endgames.js": "./js/endgames.js?v=0d1ed9b7", "./js/engine.js": "./js/engine.js?v=e76bd28f", "./js/home.js": "./js/home.js?v=ebc11b8e", "./js/judge.js": "./js/judge.js?v=0ff7ef8a", "./js/library.js": "./js/library.js?v=9f9b107a", "./js/net.js": "./js/net.js?v=e8a35ab5", "./js/online.js": "./js/online.js?v=712ec62a", "./js/openings.js": "./js/openings.js?v=d240a8e2", "./js/piece-classic.js": "./js/piece-classic.js?v=726fb62a", "./js/pieces.js": "./js/pieces.js?v=1ed80629", "./js/puzzles.js": "./js/puzzles.js?v=c9f063ba", "./js/report.js": "./js/report.js?v=9f521131", "./js/review.js": "./js/review.js?v=344fcbee", "./js/rival.js": "./js/rival.js?v=2d06def9", "./js/sound.js": "./js/sound.js?v=c890aa06", "./js/stats.js": "./js/stats.js?v=66bdcd91", "./js/store.js": "./js/store.js?v=c73f29a5", "./js/tree.js": "./js/tree.js?v=9038de35", "./js/util.js": "./js/util.js?v=eea3e74a", "./js/voice.js": "./js/voice.js?v=5b4fc52d"}}</script>
+  <script type="importmap">{"imports": {"./config.js": "./config.js?v=9e926578", "./vendor/chess.js": "./vendor/chess.js?v=802443be", "./js/analysis.js": "./js/analysis.js?v=d7202654", "./js/app.js": "./js/app.js?v=828b2186", "./js/bank.js": "./js/bank.js?v=8c97c3d0", "./js/board.js": "./js/board.js?v=2f5abc2b", "./js/bots.js": "./js/bots.js?v=0fdda3e4", "./js/coach.js": "./js/coach.js?v=4f26d99e", "./js/coords.js": "./js/coords.js?v=7ac4ef6d", "./js/editor.js": "./js/editor.js?v=8660f735", "./js/endgames.js": "./js/endgames.js?v=0d1ed9b7", "./js/engine.js": "./js/engine.js?v=6d510a86", "./js/home.js": "./js/home.js?v=ebc11b8e", "./js/judge.js": "./js/judge.js?v=0ff7ef8a", "./js/library.js": "./js/library.js?v=9f9b107a", "./js/net.js": "./js/net.js?v=e8a35ab5", "./js/online.js": "./js/online.js?v=712ec62a", "./js/openings.js": "./js/openings.js?v=d240a8e2", "./js/piece-classic.js": "./js/piece-classic.js?v=726fb62a", "./js/pieces.js": "./js/pieces.js?v=1ed80629", "./js/puzzles.js": "./js/puzzles.js?v=c9f063ba", "./js/report.js": "./js/report.js?v=9f521131", "./js/review.js": "./js/review.js?v=344fcbee", "./js/rival.js": "./js/rival.js?v=2d06def9", "./js/sound.js": "./js/sound.js?v=c890aa06", "./js/stats.js": "./js/stats.js?v=66bdcd91", "./js/store.js": "./js/store.js?v=c73f29a5", "./js/tree.js": "./js/tree.js?v=9038de35", "./js/util.js": "./js/util.js?v=eea3e74a", "./js/voice.js": "./js/voice.js?v=5b4fc52d"}}</script>
   <!-- stamp:end -->
 </head>
 <body data-mode="home">
@@ -601,7 +601,7 @@
           </article>
           <article class="card">
             <h3>Analysis</h3>
-            <label class="stack">Engine <select name="engine"><option value="lite">Stockfish 19 Lite — fast (2 MB)</option><option value="full">Stockfish 19 Full — strongest (99 MB)</option></select></label>
+            <label class="stack">Engine <select name="engine"><option value="lite">Stockfish 19 Lite — fast (2 MB)</option><option value="full">Stockfish 19 Full — strongest (99 MB)</option><option value="lozza">Lozza 11 — a different engine (0.7 MB)</option></select></label>
             <p class="muted small" id="engine-note"></p>
             <label class="stack"><span>Depth: <b data-out="depth"></b></span><input type="range" name="depth" min="10" max="30"></label>
             <label class="stack"><span>Best lines shown: <b data-out="lines"></b></span><input type="range" name="lines" min="1" max="5"></label>
@@ -725,6 +725,6 @@
       document.body.appendChild(d);
     }, true);
   </script>
-  <script type="module" src="js/app.js?v=958863b8"></script>
+  <script type="module" src="js/app.js?v=828b2186"></script>
 </body>
 </html>

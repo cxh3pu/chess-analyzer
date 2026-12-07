@@ -161,12 +161,16 @@ export const DEFAULTS = {
   turnUrl: "",              // your own relay-credentials address (overrides TURN_URL below for this browser)
 };
 
-// The engines you can choose in Settings → Analysis. Both are Stockfish 19 (GPL-3.0, see vendor/stockfish/Copying.txt).
+// The engines you can choose in Settings → Analysis. Stockfish 19 is GPL-3.0 (vendor/stockfish/Copying.txt);
+// Lozza is free to use (vendor/lozza/LICENCE.txt). limits: false = can't play weaker on purpose, so bots,
+// the Rival and computer levels below 20 always use Stockfish Lite.
 export const ENGINES = {
   lite: { name: "Stockfish 19 Lite", file: "vendor/stockfish/stockfish-19-lite-single.js", size: "2 MB",
     about: "Fast to load, strong (well above grandmaster level). Best for phones." },
   full: { name: "Stockfish 19 Full", file: "vendor/stockfish/stockfish-19-single.js", size: "99 MB",
     about: "The full-size network: the strongest engine there is. A one-time 99 MB download — use Wi-Fi. Needs a recent computer or phone." },
+  lozza: { name: "Lozza 11", file: "vendor/lozza/lozza-11.0.js", size: "0.7 MB", limits: false,
+    about: "A different engine, written from scratch in JavaScript with its own self-taught network — it judges positions its own way. Grandmaster strength, a little slower than Stockfish. Bots and your Rival still use Stockfish." },
 };
 
 // Relay (TURN) for online games on mobile data. An address that returns ICE servers as JSON —
