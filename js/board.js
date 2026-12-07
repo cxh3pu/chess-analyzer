@@ -1,14 +1,18 @@
 // The chessboard: draws a position, lets you click or drag pieces, draws arrows.
-// It knows nothing about the rules: the app tells it which moves are legal.
+// It knows nothing about the rules: whoever is using it says which moves are legal.
+//
+// Right-click a square to circle it; right-drag to draw your own arrow.
+// A left click anywhere clears your drawings.
+
+import { pieceHtml } from "./pieces.js";
 
 const FILES = "abcdefgh";
-// Solid glyphs for both sides; colour comes from the theme. ︎ stops emoji rendering.
-export const GLYPH = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
 
 export class Board {
   /**
-   * opts.dests(square) → array of target squares the piece on `square` may move to now
-   * opts.onMove(from, to) → called when the user makes a move
+   * opts.dests(square) → squares the piece on `square` may move to now
+   * opts.onMove(from, to) → the user made a move
+   * opts.onSquare(square) → the user clicked a square (for trainers; optional)
    */
   constructor(el, opts) {
     this.el = el;
@@ -19,7 +23,12 @@ export class Board {
     this.lastMove = null;
     this.check = null;
     this.arrows = [];
+    this.drawings = []; // user's own arrows/circles
+    this.marks = new Map(); // square → mark name (hint, good, bad, target)
     this.drag = null;
+    this.rdrag = null;
+    this.animate = true;
+    this.lastWasDrag = false;
 
     el.classList.add("board");
     el.innerHTML = `<div class="squares"></div><svg class="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg>`;
@@ -34,6 +43,7 @@ export class Board {
     this.#layout();
 
     this.squaresEl.addEventListener("pointerdown", (e) => this.#down(e));
+    this.squaresEl.addEventListener("contextmenu", (e) => e.preventDefault());
     window.addEventListener("pointermove", (e) => this.#move(e));
     window.addEventListener("pointerup", (e) => this.#up(e));
   }
@@ -48,8 +58,11 @@ export class Board {
     this.setOrientation(this.orientation === "w" ? "b" : "w");
   }
 
-  /** fen: position; lastMove: {from,to}; check: square of a king in check */
-  setPosition(fen, { lastMove = null, check = null } = {}) {
+  /**
+   * fen: position; lastMove: {from,to}; check: square of a king in check;
+   * animate: slide the piece of lastMove into place
+   */
+  setPosition(fen, { lastMove = null, check = null, animate = false } = {}) {
     this.pieces.clear();
     const rows = fen.split(" ")[0].split("/");
     rows.forEach((row, r) => {
@@ -66,12 +79,43 @@ export class Board {
     this.lastMove = lastMove;
     this.check = check;
     this.selected = null;
+    this.drawings = [];
     this.render();
+    if (animate && this.animate && lastMove && !this.lastWasDrag) this.#slide(lastMove.from, lastMove.to);
+    this.lastWasDrag = false;
   }
 
   setArrows(arrows) {
     this.arrows = arrows;
     this.#drawArrows();
+  }
+
+  /** marks: { square: "hint" | "good" | "bad" | "target" } */
+  setMarks(marks = {}) {
+    this.marks = new Map(Object.entries(marks));
+    this.render();
+  }
+
+  shake() {
+    this.el.classList.remove("shake");
+    void this.el.offsetWidth;
+    this.el.classList.add("shake");
+  }
+
+  #slide(from, to) {
+    const fromEl = this.squareEls.get(from);
+    const toEl = this.squareEls.get(to);
+    const piece = toEl?.querySelector(".piece");
+    if (!fromEl || !piece) return;
+    const a = fromEl.getBoundingClientRect();
+    const b = toEl.getBoundingClientRect();
+    piece.style.transition = "none";
+    piece.style.transform = `translate(${a.left - b.left}px, ${a.top - b.top}px)`;
+    piece.style.zIndex = 5;
+    requestAnimationFrame(() => {
+      piece.style.transition = "transform .18s ease-out";
+      piece.style.transform = "";
+    });
   }
 
   #layout() {
@@ -89,11 +133,8 @@ export class Board {
       el.classList.toggle("light", (file + rank) % 2 === 1);
       el.classList.toggle("dark", (file + rank) % 2 === 0);
       this.squareEls.set(name, el);
-      // coordinates on the outer edge
-      const bottom = i >= 56;
-      const left = i % 8 === 0;
-      el.dataset.file = bottom ? FILES[file] : "";
-      el.dataset.rank = left ? String(rank) : "";
+      el.dataset.file = i >= 56 ? FILES[file] : "";
+      el.dataset.rank = i % 8 === 0 ? String(rank) : "";
     });
   }
 
@@ -106,49 +147,51 @@ export class Board {
       el.classList.toggle("in-check", this.check === name);
       el.classList.toggle("dest", dests.includes(name));
       el.classList.toggle("capture", dests.includes(name) && !!piece);
+      for (const m of ["hint", "good", "bad", "target"]) el.classList.toggle("mark-" + m, this.marks.get(name) === m);
       const dragging = this.drag?.active && this.drag.from === name;
       const coords =
         (el.dataset.file ? `<span class="coord file">${el.dataset.file}</span>` : "") +
         (el.dataset.rank ? `<span class="coord rank">${el.dataset.rank}</span>` : "");
-      el.innerHTML =
-        coords +
-        (piece
-          ? `<span class="piece ${piece.color === "w" ? "white" : "black"}${dragging ? " ghosted" : ""}">${GLYPH[piece.type]}︎</span>`
-          : "");
+      el.innerHTML = coords + (piece ? pieceHtml(piece.color, piece.type, dragging ? "ghosted" : "") : "");
     }
     this.#drawArrows();
   }
 
+  #center(sq) {
+    let f = FILES.indexOf(sq[0]);
+    let r = 8 - Number(sq[1]);
+    if (this.orientation === "b") {
+      f = 7 - f;
+      r = 7 - r;
+    }
+    return [f + 0.5, r + 0.5];
+  }
+
   #drawArrows() {
-    const center = (sq) => {
-      let f = FILES.indexOf(sq[0]);
-      let r = 8 - Number(sq[1]);
-      if (this.orientation === "b") {
-        f = 7 - f;
-        r = 7 - r;
+    const arrow = ({ from, to, opacity = 1, width = 0.16, cls = "" }) => {
+      if (from === to) {
+        const [cx, cy] = this.#center(from);
+        return `<circle class="${cls}" cx="${cx}" cy="${cy}" r=".44" fill="none" stroke-width=".07" opacity="${opacity}"/>`;
       }
-      return [f + 0.5, r + 0.5];
-    };
-    this.arrowsEl.innerHTML = this.arrows
-      .map(({ from, to, opacity = 1, width = 0.16 }) => {
-        const [x1, y1] = center(from);
-        const [x2, y2] = center(to);
-        const len = Math.hypot(x2 - x1, y2 - y1);
-        const ux = (x2 - x1) / len;
-        const uy = (y2 - y1) / len;
-        const head = 0.38;
-        const bx = x2 - ux * head;
-        const by = y2 - uy * head;
-        const px = -uy * width * 1.6;
-        const py = ux * width * 1.6;
-        const sx = x1 + ux * 0.2;
-        const sy = y1 + uy * 0.2;
-        return `<g opacity="${opacity}">
+      const [x1, y1] = this.#center(from);
+      const [x2, y2] = this.#center(to);
+      const len = Math.hypot(x2 - x1, y2 - y1);
+      const ux = (x2 - x1) / len;
+      const uy = (y2 - y1) / len;
+      const head = 0.38;
+      const bx = x2 - ux * head;
+      const by = y2 - uy * head;
+      const px = -uy * width * 1.6;
+      const py = ux * width * 1.6;
+      const sx = x1 + ux * 0.2;
+      const sy = y1 + uy * 0.2;
+      return `<g class="${cls}" opacity="${opacity}">
           <line x1="${sx}" y1="${sy}" x2="${bx}" y2="${by}" stroke-width="${width}" stroke-linecap="round"/>
           <polygon points="${x2},${y2} ${bx + px},${by + py} ${bx - px},${by - py}"/>
         </g>`;
-      })
-      .join("");
+    };
+    this.arrowsEl.innerHTML =
+      this.arrows.map(arrow).join("") + this.drawings.map((d) => arrow({ ...d, cls: "user", width: 0.15, opacity: 0.8 })).join("");
   }
 
   #squareAt(x, y) {
@@ -167,9 +210,18 @@ export class Board {
   }
 
   #down(e) {
-    if (e.button !== 0) return;
     const sq = this.#squareAt(e.clientX, e.clientY);
     if (!sq) return;
+    if (e.button === 2) {
+      this.rdrag = { from: sq };
+      return;
+    }
+    if (e.button !== 0) return;
+    if (this.drawings.length) {
+      this.drawings = [];
+      this.#drawArrows();
+    }
+    this.opts.onSquare?.(sq);
     if (this.selected && this.selected !== sq && this.#tryMove(this.selected, sq)) return;
     if (this.opts.dests(sq).length) {
       e.preventDefault();
@@ -191,7 +243,7 @@ export class Board {
       const ghost = document.createElement("div");
       ghost.className = "drag-ghost";
       ghost.style.width = ghost.style.height = size + "px";
-      ghost.innerHTML = `<span class="piece ${piece.color === "w" ? "white" : "black"}">${GLYPH[piece.type]}︎</span>`;
+      ghost.innerHTML = pieceHtml(piece.color, piece.type);
       this.el.appendChild(ghost);
       d.ghost = ghost;
       d.size = size;
@@ -204,14 +256,26 @@ export class Board {
   }
 
   #up(e) {
+    if (this.rdrag && e.button === 2) {
+      const to = this.#squareAt(e.clientX, e.clientY);
+      const from = this.rdrag.from;
+      this.rdrag = null;
+      if (!to) return;
+      const i = this.drawings.findIndex((d) => d.from === from && d.to === to);
+      if (i >= 0) this.drawings.splice(i, 1);
+      else this.drawings.push({ from, to });
+      return this.#drawArrows();
+    }
     const d = this.drag;
     if (!d) return;
     this.drag = null;
     d.ghost?.remove();
     if (d.active) {
       const to = this.#squareAt(e.clientX, e.clientY);
+      this.lastWasDrag = true;
       if (to && to !== d.from && this.#tryMove(d.from, to)) return;
-      this.selected = null; // dropped off-target: cancel
+      this.lastWasDrag = false;
+      this.selected = null;
     }
     this.render();
   }

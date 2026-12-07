@@ -1,0 +1,985 @@
+// "Play & analyse": play the computer or move freely, try other moves,
+// review a game, practise your mistakes.
+
+import { Chess, validateFen } from "../vendor/chess.js";
+import { GameTree } from "./tree.js";
+import { saveGame, getGame, updateProgress } from "./library.js";
+import { play, playMove } from "./sound.js";
+import {
+  $, colorName, turnOf, uciToMove, moveToUci, checkSquare, winPct, formatEval, pvToSan, uciToSan,
+  resolveMove, isPromoOpen, legalDests, loadOpenings, openingAt, toast, download, escapeHtml,
+} from "./util.js";
+
+export function createAnalysis(ctx) {
+  const { board, engine } = ctx;
+  const settings = () => ctx.settings;
+
+  const tree = new GameTree();
+  let current = tree.root;
+  let mode = "analysis"; // "play" or "analysis"
+  let playerColor = "w";
+  let level = 6;
+  let resigned = null;
+  let flagged = null; // colour that ran out of time
+  let engineOn = true;
+  let autoReply = false;
+  let thinking = false;
+  let thinkToken = 0;
+  let reviewing = false;
+  let reviewed = false;
+  let shownLines = [];
+  let hintsUsed = 0;
+  let gameId = null;
+  let savedOnEnd = false;
+  let drill = null; // practise-my-mistakes state
+  let active = false;
+  const cache = new Map(); // fen → { lines, best, depth, legal }
+
+  // clock
+  let clock = null; // { w, b, inc, running: colour|null, last }
+  let clockTimer = null;
+
+  loadOpenings().then(() => active && renderOpening());
+
+  // ---------------------------------------------------------------- state helpers
+
+  function tip() {
+    const line = tree.mainline();
+    return line[line.length - 1];
+  }
+
+  function termOf(node) {
+    if (node.term !== undefined) return node.term;
+    const path = [];
+    for (let n = node; n.parent; n = n.parent) path.unshift(n.uci);
+    const c = new Chess(tree.root.fen);
+    for (const u of path) c.move(uciToMove(u));
+    let term = null;
+    if (c.isCheckmate()) {
+      const winner = c.turn() === "w" ? "b" : "w";
+      term = { text: `Checkmate — ${colorName(winner)} wins`, eval: { mate: 0, winner }, result: winner === "w" ? "1-0" : "0-1", winner };
+    } else if (c.isStalemate()) term = { text: "Draw by stalemate", eval: { cp: 0 }, result: "1/2-1/2" };
+    else if (c.isInsufficientMaterial()) term = { text: "Draw — not enough pieces to checkmate", eval: { cp: 0 }, result: "1/2-1/2" };
+    else if (c.isThreefoldRepetition()) term = { text: "Draw by repetition", eval: { cp: 0 }, result: "1/2-1/2" };
+    else if (c.isDrawByFiftyMoves()) term = { text: "Draw by the 50-move rule", eval: { cp: 0 }, result: "1/2-1/2" };
+    node.term = term;
+    return term;
+  }
+
+  const gameInProgress = () => mode === "play" && !resigned && !flagged && !termOf(tip());
+  const computerToMoveAt = (node) => gameInProgress() && node === tip() && turnOf(node.fen) !== playerColor;
+  const engineVisible = () => !(gameInProgress() && !settings().helpDuringPlay);
+
+  function pgnResult() {
+    if (resigned) return resigned === "w" ? "0-1" : "1-0";
+    if (flagged) return flagged === "w" ? "0-1" : "1-0";
+    return termOf(tip())?.result ?? "*";
+  }
+
+  // ---------------------------------------------------------------- board hooks
+
+  function dests(square) {
+    if (isPromoOpen()) return [];
+    if (drill) return drill.locked ? [] : legalDests(drill.fen, square);
+    if (computerToMoveAt(current)) return [];
+    return legalDests(current.fen, square);
+  }
+
+  async function onMove(from, to) {
+    if (drill) return drillMove(from, to);
+    const move = await resolveMove(current.fen, from, to);
+    if (!move) return refresh();
+    const wasTip = current === tip();
+    const node = tree.play(current, move);
+    if (!node) return;
+    if (mode === "play" && wasTip && tree.isMainline(node)) clockMoved(node.move.color);
+    goTo(node, true);
+    maybeAutoReply(node);
+  }
+
+  function goTo(node, animate = false) {
+    if (!node) return;
+    current = node;
+    refresh(animate);
+  }
+
+  function maybeAutoReply(node) {
+    if (!autoReply || !engineOn || !engineVisible() || reviewing || thinking) return;
+    if (mode === "play" && gameInProgress() && tree.isMainline(node)) return;
+    if (termOf(node)) return;
+    engine.run(node.fen, { movetime: 800 }).then((res) => {
+      if (res.cancelled || !res.best || current !== node || !active) return;
+      goTo(tree.play(node, uciToMove(res.best)), true);
+    });
+  }
+
+  async function computerMove(node) {
+    const token = ++thinkToken;
+    thinking = true;
+    renderStatus();
+    const res = await engine.run(node.fen, { movetime: settings().computerThinkMs, skill: level });
+    if (token !== thinkToken) return;
+    thinking = false;
+    if (res.cancelled || !res.best || tip() !== node || !gameInProgress()) return active && refresh();
+    const wasHere = current === node;
+    const child = tree.play(node, uciToMove(res.best));
+    clockMoved(child.move.color);
+    if (wasHere) current = child;
+    refresh(wasHere);
+  }
+
+  // ---------------------------------------------------------------- clock
+
+  function startClock(tc) {
+    stopClock();
+    clock = null;
+    if (!tc || tc === "none") return renderClocks();
+    const [min, inc] = tc.split("+").map(Number);
+    clock = { w: min * 60000, b: min * 60000, inc: inc * 1000, running: null, last: 0 };
+    renderClocks();
+  }
+
+  function clockMoved(color) {
+    if (!clock || !gameInProgress()) return;
+    tickClock();
+    clock[color] += clock.inc;
+    clock.running = color === "w" ? "b" : "w";
+    clock.last = performance.now();
+    clearInterval(clockTimer);
+    clockTimer = setInterval(tickClock, 100);
+    if (!gameInProgress()) stopClock();
+  }
+
+  function tickClock() {
+    if (!clock?.running) return;
+    const now = performance.now();
+    clock[clock.running] -= now - clock.last;
+    clock.last = now;
+    if (clock[clock.running] <= 0) {
+      clock[clock.running] = 0;
+      flagged = clock.running;
+      stopClock();
+      thinkToken++;
+      thinking = false;
+      engine.stop();
+      return refresh();
+    }
+    renderClocks();
+  }
+
+  function stopClock() {
+    clearInterval(clockTimer);
+    clockTimer = null;
+    if (clock) clock.running = null;
+  }
+
+  function renderClocks() {
+    const top = $("#clock-top");
+    const bottom = $("#clock-bottom");
+    const show = active && !!clock && mode === "play";
+    top.hidden = bottom.hidden = !show;
+    if (!show) return;
+    const fmt = (ms) => {
+      const s = Math.ceil(ms / 1000);
+      return ms < 10000 ? (ms / 1000).toFixed(1) : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    };
+    const bottomColor = board.orientation;
+    const topColor = bottomColor === "w" ? "b" : "w";
+    for (const [el, c] of [[top, topColor], [bottom, bottomColor]]) {
+      el.textContent = `${c === playerColor ? "You" : "Computer"} · ${fmt(clock[c])}`;
+      el.classList.toggle("running", clock.running === c);
+      el.classList.toggle("low", clock[c] < 20000);
+    }
+  }
+
+  // ---------------------------------------------------------------- engine
+
+  function scheduleEngine() {
+    if (!active || drill) return;
+    const t = tip();
+    if (computerToMoveAt(t)) {
+      if (!thinking) computerMove(t);
+      return;
+    }
+    if (thinking || reviewing) return;
+    analyseCurrent();
+  }
+
+  function analyseCurrent() {
+    const node = current;
+    if (!engineOn || !engineVisible()) {
+      engine.stop();
+      return showLines(node, null);
+    }
+    const over = termOf(node);
+    if (over) {
+      engine.stop();
+      return showLines(node, { over });
+    }
+    const hit = cache.get(node.fen);
+    if (hit && hit.depth >= settings().depth && hit.lines.length >= Math.min(settings().lines, hit.legal ?? 99)) {
+      return showLines(node, hit);
+    }
+    showLines(node, hit ?? null);
+    const legal = new Chess(node.fen).moves().length;
+    engine
+      .run(node.fen, { depth: settings().depth, multipv: settings().lines }, (lines, depth) => {
+        if (current === node && active && !drill) showLines(node, { lines, depth });
+      })
+      .then((res) => {
+        if (res.cancelled || !res.lines.length) return;
+        const entry = { lines: res.lines, best: res.best, depth: settings().depth, legal };
+        cache.set(node.fen, entry);
+        if (!reviewed) node.eval = res.lines[0];
+        node.best ??= res.best;
+        if (current === node && active && !drill) showLines(node, entry);
+      });
+  }
+
+  function showLines(node, data) {
+    const el = $("#engine-lines");
+    const depthEl = $("#engine-depth");
+    shownLines = [];
+    if (!engineOn || !engineVisible()) {
+      el.innerHTML = engineOn ? "" : `<div class="muted">Analysis is off.</div>`;
+      depthEl.textContent = "";
+      setEvalBar(null);
+      return board.setArrows([]);
+    }
+    if (data?.over) {
+      el.innerHTML = `<div class="muted">${data.over.text}</div>`;
+      depthEl.textContent = "";
+      setEvalBar(data.over.eval);
+      return board.setArrows([]);
+    }
+    if (!data || !data.lines.length) {
+      el.innerHTML = `<div class="muted">Thinking…</div>`;
+      return;
+    }
+    shownLines = data.lines;
+    depthEl.textContent = `depth ${data.depth}`;
+    el.innerHTML = data.lines
+      .map(
+        (l, i) => `<div class="line" data-i="${i}" title="Click to play this move">
+          <span class="score">${formatEval(l)}</span>
+          <span class="pv">${pvToSan(node.fen, l.pv)}</span>
+          <button class="btn tiny add-line" data-i="${i}" title="Add the whole line to your moves">+ line</button>
+        </div>`,
+      )
+      .join("");
+    setEvalBar(data.lines[0]);
+    board.setArrows(
+      settings().showArrows
+        ? data.lines
+            .filter((l) => l.pv[0])
+            .map((l, i) => ({ from: l.pv[0].slice(0, 2), to: l.pv[0].slice(2, 4), opacity: i === 0 ? 0.9 : 0.35, width: i === 0 ? 0.16 : 0.1 }))
+            .reverse()
+        : [],
+    );
+  }
+
+  function setEvalBar(e) {
+    const bar = $("#evalbar");
+    const white = bar.querySelector(".evalbar-white");
+    const label = bar.querySelector(".evalbar-label");
+    const pct = e ? winPct(e) : 50;
+    white.style.height = pct + "%";
+    label.textContent = e ? formatEval(e).replace("+", "") : "";
+    const whiteAhead = pct >= 50;
+    label.style.top = whiteAhead ? "auto" : "4px";
+    label.style.bottom = whiteAhead ? "4px" : "auto";
+    label.style.color = whiteAhead ? "#333" : "#ddd";
+    bar.style.transform = board.orientation === "b" ? "rotate(180deg)" : "";
+    label.style.transform = board.orientation === "b" ? "rotate(180deg)" : "";
+  }
+
+  async function hint() {
+    if (!gameInProgress() || current !== tip() || turnOf(current.fen) !== playerColor || thinking) return;
+    const node = current;
+    let best = cache.get(node.fen)?.best;
+    if (!best) {
+      $("#btn-hint").disabled = true;
+      const res = await engine.run(node.fen, { movetime: 1200 });
+      $("#btn-hint").disabled = false;
+      if (res.cancelled || current !== node) return;
+      best = res.best;
+    }
+    if (!best) return;
+    hintsUsed++;
+    board.setArrows([{ from: best.slice(0, 2), to: best.slice(2, 4), opacity: 0.9 }]);
+    toast(`Hint used (${hintsUsed} this game)`);
+    setTimeout(() => current === node && !engineVisible() && board.setArrows([]), 3000);
+  }
+
+  // ---------------------------------------------------------------- review
+
+  async function runReview() {
+    if (reviewing) return;
+    reviewing = true;
+    reviewed = false;
+    drill = null;
+    engine.stop();
+    const line = tree.mainline();
+    for (const n of line) n.tag = null;
+    renderPanels();
+    for (const [i, node] of line.entries()) {
+      $("#review-progress").textContent = `analysing move ${i} of ${line.length - 1}…`;
+      const over = termOf(node);
+      if (over) {
+        node.eval = over.eval;
+        node.best = null;
+        continue;
+      }
+      const hit = cache.get(node.fen);
+      if (hit && hit.depth >= settings().reviewDepth) {
+        node.eval = hit.lines[0];
+        node.best = hit.best;
+      } else {
+        const res = await engine.run(node.fen, { depth: settings().reviewDepth, multipv: 1 });
+        if (res.cancelled || !active) {
+          reviewing = false;
+          $("#review-progress").textContent = "stopped";
+          return active && refresh();
+        }
+        node.eval = res.lines[0] ?? { cp: 0 };
+        node.best = res.best;
+        if (!hit) cache.set(node.fen, { lines: res.lines, best: res.best, depth: settings().reviewDepth, legal: 1 });
+      }
+      renderGraph();
+    }
+    classify(line);
+    reviewing = false;
+    reviewed = true;
+    $("#review-progress").textContent = "";
+    persistGame(true);
+    play("end");
+    refresh();
+  }
+
+  function classify(line) {
+    for (const node of line.slice(1)) {
+      const before = winPct(node.parent.eval);
+      const after = winPct(node.eval);
+      const drop = Math.max(0, node.move.color === "w" ? before - after : after - before);
+      node.drop = drop;
+      node.tag =
+        node.uci === node.parent.best ? "best" : drop >= 30 ? "blunder" : drop >= 20 ? "mistake" : drop >= 10 ? "inaccuracy" : null;
+    }
+  }
+
+  function accuracy(color) {
+    const nodes = tree.mainline().slice(1).filter((n) => n.move.color === color);
+    if (!nodes.length) return null;
+    const v = nodes.map((n) => Math.min(100, Math.max(0, 103.1668 * Math.exp(-0.04354 * (n.drop ?? 0)) - 3.1669)));
+    return Math.round(v.reduce((a, b) => a + b, 0) / v.length);
+  }
+
+  function renderSummary() {
+    const line = tree.mainline().slice(1);
+    const by = { w: line.filter((n) => n.move.color === "w"), b: line.filter((n) => n.move.color === "b") };
+    const count = (nodes, tag) => nodes.filter((n) => n.tag === tag).length;
+    const acc = (c) => (accuracy(c) == null ? "–" : accuracy(c) + "%");
+    const rows = [
+      ["Accuracy", acc("w"), acc("b")],
+      [`<span class="tag-best">Best moves</span>`, count(by.w, "best"), count(by.b, "best")],
+      [`<span class="tag-inaccuracy">Inaccuracies ?!</span>`, count(by.w, "inaccuracy"), count(by.b, "inaccuracy")],
+      [`<span class="tag-mistake">Mistakes ?</span>`, count(by.w, "mistake"), count(by.b, "mistake")],
+      [`<span class="tag-blunder">Blunders ??</span>`, count(by.w, "blunder"), count(by.b, "blunder")],
+    ];
+    $("#review-summary").innerHTML =
+      `<span></span><span class="h">White</span><span class="h">Black</span>` +
+      rows.map((r) => r.map((c) => `<span>${c}</span>`).join("")).join("");
+  }
+
+  function renderGraph() {
+    const svg = $("#graph");
+    const line = tree.mainline();
+    const n = line.length;
+    if (n < 2) return (svg.innerHTML = "");
+    const x = (i) => (i / (n - 1)) * 100;
+    const y = (node) => 30 - ((node.eval ? winPct(node.eval) : 50) / 100) * 30;
+    const pts = line.map((node, i) => `${x(i)},${y(node)}`).join(" ");
+    const ci = line.indexOf(current);
+    const dots = line
+      .map((node, i) =>
+        node.tag === "blunder" || node.tag === "mistake"
+          ? `<circle cx="${x(i)}" cy="${y(node)}" r="1.1" fill="${node.tag === "blunder" ? "#e5534b" : "#e88a2a"}"/>`
+          : "",
+      )
+      .join("");
+    svg.innerHTML = `
+      <polygon points="0,30 ${pts} 100,30" fill="rgba(240,240,240,.85)"/>
+      <line x1="0" y1="15" x2="100" y2="15" stroke="rgba(128,128,128,.6)" stroke-width=".3" vector-effect="non-scaling-stroke"/>
+      ${ci >= 0 ? `<line x1="${x(ci)}" y1="0" x2="${x(ci)}" y2="30" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/>` : ""}
+      ${dots}`;
+  }
+
+  function renderVerdict() {
+    const el = $("#move-verdict");
+    const n = current;
+    if (!reviewed || !n.move || !tree.isMainline(n) || !n.parent.best) return (el.innerHTML = "");
+    const words = { best: "the best move", inaccuracy: "an inaccuracy", mistake: "a mistake", blunder: "a blunder" };
+    const bestSan = uciToSan(n.parent.fen, n.parent.best);
+    if (n.tag === "best") return (el.innerHTML = `<span class="tag-best">${n.move.san} is ${words.best}.</span>`);
+    const what = n.tag ? `<span class="tag-${n.tag}">${n.move.san} is ${words[n.tag]}.</span>` : `${n.move.san} is fine.`;
+    el.innerHTML = `${what} Best was <b>${bestSan}</b>. <button class="btn small" id="btn-try-best">Try it</button>`;
+    $("#btn-try-best").onclick = () => goTo(tree.play(n.parent, uciToMove(n.parent.best)), true);
+  }
+
+  // ---------------------------------------------------------------- practise my mistakes
+
+  function mistakeNodes() {
+    return tree
+      .mainline()
+      .slice(1)
+      .filter((n) => (n.tag === "mistake" || n.tag === "blunder") && n.parent.best && (mode !== "play" || n.move.color === playerColor));
+  }
+
+  function startDrill() {
+    const list = mistakeNodes();
+    if (!list.length) return toast("No mistakes to practise — nice game!");
+    engine.stop();
+    drill = { list, i: 0, tries: 0, fen: null, locked: false };
+    loadDrillPosition();
+  }
+
+  function loadDrillPosition() {
+    const node = drill.list[drill.i];
+    drill.fen = node.parent.fen;
+    drill.tries = 0;
+    drill.locked = false;
+    const chess = new Chess(drill.fen);
+    board.setOrientation(chess.turn());
+    board.setPosition(drill.fen, { lastMove: node.parent.move ? node.parent.move : null, check: checkSquare(chess) });
+    board.setArrows([]);
+    board.setMarks({});
+    renderDrill(`You played <b>${node.move.san}</b> here (${node.tag}). Find a better move for ${colorName(chess.turn())}.`);
+  }
+
+  function renderDrill(msg) {
+    const el = $("#mistake-drill");
+    el.hidden = !drill;
+    if (!drill) return;
+    el.innerHTML = `
+      <div class="drill-head"><b>Mistake ${drill.i + 1} of ${drill.list.length}</b></div>
+      <p>${msg}</p>
+      <div class="row">
+        <button class="btn small" data-drill="show">Show the answer</button>
+        <button class="btn small" data-drill="next">${drill.i + 1 < drill.list.length ? "Next mistake" : "Finish"}</button>
+        <button class="btn small" data-drill="stop">Stop</button>
+      </div>`;
+    renderStatus();
+  }
+
+  async function drillMove(from, to) {
+    const move = await resolveMove(drill.fen, from, to);
+    if (!move) return board.render();
+    const node = drill.list[drill.i];
+    const best = node.parent.best;
+    const chess = new Chess(drill.fen);
+    const m = chess.move(move);
+    board.setPosition(chess.fen(), { lastMove: m, check: checkSquare(chess) });
+    const uci = moveToUci(m);
+    if (uci === best) return drillSolved(m.san, true);
+    // Not the engine's top move: accept it if it's nearly as good
+    drill.locked = true;
+    renderDrill(`Checking <b>${m.san}</b>…`);
+    const res = await engine.run(chess.fen(), { depth: 14 });
+    if (!drill || drill.list[drill.i] !== node) return;
+    const mover = m.color;
+    const after = res.lines[0] ? winPct(res.lines[0]) : 50;
+    const bestPct = winPct(node.parent.eval);
+    const loss = mover === "w" ? bestPct - after : after - bestPct;
+    if (chess.isCheckmate() || loss < 7) return drillSolved(m.san, false);
+    drill.tries++;
+    drill.locked = false;
+    play("bad");
+    board.shake();
+    board.setPosition(drill.fen, { lastMove: node.parent.move ?? null, check: checkSquare(new Chess(drill.fen)) });
+    renderDrill(
+      `<span class="tag-mistake">${m.san} isn't good enough</span> — try again.` +
+        (drill.tries >= 2 ? ` <span class="muted">Hint: move the piece on ${best.slice(0, 2)}.</span>` : ""),
+    );
+    if (drill.tries >= 2) board.setMarks({ [best.slice(0, 2)]: "hint" });
+  }
+
+  function drillSolved(san, exact) {
+    drill.locked = true;
+    play("good");
+    updateProgress((p) => p.mistakes.fixed++);
+    renderDrill(`<span class="tag-best">${san} — ${exact ? "that's the best move!" : "good, that works too."}</span>`);
+  }
+
+  function drillAction(what) {
+    if (!drill) return;
+    if (what === "stop") return stopDrill();
+    if (what === "show") {
+      const best = drill.list[drill.i].parent.best;
+      board.setArrows([{ from: best.slice(0, 2), to: best.slice(2, 4) }]);
+      return renderDrill(`The best move was <b>${uciToSan(drill.fen, best)}</b>.`);
+    }
+    if (what === "next") {
+      drill.i++;
+      if (drill.i >= drill.list.length) {
+        play("end");
+        stopDrill();
+        return toast("All mistakes practised.");
+      }
+      loadDrillPosition();
+    }
+  }
+
+  function stopDrill() {
+    drill = null;
+    board.setMarks({});
+    $("#mistake-drill").hidden = true;
+    board.setOrientation(mode === "play" ? playerColor : board.orientation);
+    refresh();
+  }
+
+  // ---------------------------------------------------------------- saving
+
+  function persistGame(force = false) {
+    const moves = tree.mainline().length - 1;
+    if (!moves) return;
+    if (mode !== "play" && !gameId && !force) return;
+    tree.headers.Result = pgnResult();
+    const known = (v) => v && !/^\?+$/.test(v) && !v.includes("?");
+    gameId = saveGame({
+      id: gameId ?? undefined,
+      date: known(tree.headers.Date) ? tree.headers.Date : new Date().toISOString().slice(0, 10).replaceAll("-", "."),
+      white: known(tree.headers.White) ? tree.headers.White : "White",
+      black: known(tree.headers.Black) ? tree.headers.Black : "Black",
+      result: pgnResult(),
+      you: mode === "play" ? playerColor : null,
+      level: mode === "play" ? level : null,
+      hints: hintsUsed,
+      moves,
+      opening: lastOpening(tip())?.name ?? "",
+      accuracy: reviewed ? { w: accuracy("w"), b: accuracy("b") } : null,
+      pgn: tree.toPgn(),
+    });
+  }
+
+  function onGameEnd() {
+    if (mode !== "play" || savedOnEnd || gameInProgress()) return;
+    savedOnEnd = true;
+    stopClock();
+    play("end");
+    persistGame();
+  }
+
+  // ---------------------------------------------------------------- rendering
+
+  function lastOpening(node) {
+    for (let n = node; n; n = n.parent) {
+      const o = openingAt(n.fen);
+      if (o) return o;
+    }
+    return null;
+  }
+
+  function renderOpening() {
+    const o = lastOpening(current);
+    $("#opening-name").textContent = o ? `${o.eco} · ${o.name}` : "";
+  }
+
+  function refresh(animate = false) {
+    if (!active) return;
+    if (drill) return renderPanels();
+    const chess = new Chess(current.fen);
+    board.setPosition(current.fen, {
+      lastMove: current.move ? { from: current.move.from, to: current.move.to } : null,
+      check: checkSquare(chess),
+      animate,
+    });
+    if (animate && current.move) playMove(current.move, chess.inCheck());
+    board.setArrows([]);
+    if (mode === "play" && !gameInProgress()) onGameEnd();
+    renderStatus();
+    renderMoves();
+    renderPanels();
+    renderOpening();
+    renderClocks();
+    const c = $("#comment");
+    if (document.activeElement !== c) c.value = current.comment ?? "";
+    c.disabled = !current.move;
+    scheduleEngine();
+  }
+
+  function renderStatus() {
+    const el = $("#status");
+    if (drill) return (el.textContent = "Practising your mistakes");
+    const t = turnOf(current.fen);
+    if (mode === "play") {
+      if (resigned) return (el.textContent = `You resigned — ${colorName(resigned === "w" ? "b" : "w")} wins.`);
+      if (flagged) return (el.textContent = `${flagged === playerColor ? "You ran" : "The computer ran"} out of time — ${colorName(flagged === "w" ? "b" : "w")} wins.`);
+      const over = termOf(tip());
+      if (over) {
+        const end = over.winner ? (over.winner === playerColor ? "You win! " : "The computer wins. ") : "";
+        return (el.textContent = `${end}${over.text}.`);
+      }
+      if (thinking && current === tip()) return (el.textContent = "Computer is thinking…");
+      if (current !== tip()) return (el.textContent = "Looking at an earlier position — press End (⏭) to return to the game.");
+      return (el.textContent = `Your move (${colorName(t)})`);
+    }
+    const over = termOf(current);
+    el.textContent = over ? over.text : `${colorName(t)} to move`;
+  }
+
+  function renderMoves() {
+    const el = $("#moves");
+    const nag = { inaccuracy: "?!", mistake: "?", blunder: "??" };
+    const mv = (node, force) => {
+      const [, t, , , , full] = node.parent.fen.split(" ");
+      const num = t === "w" ? `<span class="num">${full}.</span>` : force ? `<span class="num">${full}…</span>` : "";
+      const cls = ["mv", node === current ? "current" : "", node.tag ? `tag-${node.tag}` : ""].join(" ");
+      const mark = nag[node.tag] ? `<span class="nag">${nag[node.tag]}</span>` : "";
+      const note = node.comment ? `<span class="note" title="${escapeHtml(node.comment)}">✎</span>` : "";
+      return `${num}<span class="${cls}" data-id="${node.id}">${node.move.san}${mark}${note}</span> `;
+    };
+    const walk = (parent, force) => {
+      let html = "";
+      let cur = parent;
+      while (cur.children.length) {
+        const [main, ...vars] = cur.children;
+        html += mv(main, force);
+        force = false;
+        for (const v of vars) {
+          html += `<span class="variation">${mv(v, true)}${walk(v, false)}</span>`;
+          force = true;
+        }
+        cur = main;
+      }
+      return html;
+    };
+    el.innerHTML = walk(tree.root, true) || `<span class="muted">No moves yet — make a move on the board.</span>`;
+    el.querySelector(".current")?.scrollIntoView({ block: "nearest" });
+  }
+
+  function findNode(id, from = tree.root) {
+    if (from.id === id) return from;
+    for (const c of from.children) {
+      const f = findNode(id, c);
+      if (f) return f;
+    }
+    return null;
+  }
+
+  function renderPanels() {
+    const inProgress = gameInProgress();
+    const visible = engineVisible();
+    const hasMoves = tree.root.children.length > 0;
+    $("#play-bar").hidden = !inProgress || !!drill;
+    $("#engine-hidden").hidden = visible;
+    $("#engine-lines").hidden = !visible;
+    $("#engine-buttons").hidden = !visible;
+    $("#btn-best").disabled = !engineOn || thinking || reviewing || !!termOf(current) || computerToMoveAt(current) || !!drill;
+    $("#btn-play-here").disabled = !!termOf(current) || !!drill || inProgress;
+    $("#reply-state").textContent = autoReply ? "on" : "off";
+    $("#btn-review").hidden = !hasMoves || inProgress || reviewing || !!drill;
+    $("#btn-review").textContent = reviewed ? "Review again" : "Review this game";
+    $("#review-box").hidden = !(reviewing || reviewed);
+    $("#btn-mistakes").hidden = !reviewed || !!drill;
+    $("#btn-mistakes").textContent = `Practise my mistakes (${mistakeNodes().length})`;
+    $("#variation-tools").hidden = tree.isMainline(current) || !!drill;
+    $("#nav-back").disabled = $("#nav-start").disabled = !current.parent || !!drill;
+    $("#nav-fwd").disabled = $("#nav-end").disabled = !current.children.length || !!drill;
+    if (reviewing || reviewed) renderGraph();
+    if (reviewed) renderSummary();
+    renderVerdict();
+    if (!drill) $("#mistake-drill").hidden = true;
+  }
+
+  // ---------------------------------------------------------------- games
+
+  function resetGameState() {
+    thinkToken++;
+    thinking = false;
+    engine.stop();
+    stopClock();
+    clock = null;
+    resigned = null;
+    flagged = null;
+    reviewed = false;
+    reviewing = false;
+    hintsUsed = 0;
+    gameId = null;
+    savedOnEnd = false;
+    drill = null;
+    board.setMarks({});
+  }
+
+  function newGame({ newMode, color, fen, tc }) {
+    resetGameState();
+    mode = newMode;
+    playerColor = color;
+    level = settings().computerLevel;
+    tree.reset(fen);
+    const date = new Date().toISOString().slice(0, 10).replaceAll("-", ".");
+    if (mode === "play") {
+      const cpu = `Computer (level ${level})`;
+      tree.headers = color === "w" ? { White: "You", Black: cpu, Date: date } : { White: cpu, Black: "You", Date: date };
+      if (tc && tc !== "none") tree.headers.TimeControl = tc;
+      startClock(tc);
+    }
+    current = tree.root;
+    board.setOrientation(mode === "play" ? color : turnOf(tree.root.fen));
+    refresh();
+  }
+
+  function loadPgnText(text, id = null) {
+    resetGameState();
+    if (validateFen(text).ok) tree.reset(text);
+    else tree.loadPgn(text);
+    gameId = id;
+    mode = "analysis";
+    board.setOrientation("w");
+    current = tip();
+  }
+
+  function takeBack() {
+    if (!gameInProgress()) return;
+    thinkToken++;
+    thinking = false;
+    engine.stop();
+    let t = tip();
+    do {
+      if (!t.parent) break;
+      t = tree.remove(t);
+    } while (turnOf(t.fen) !== playerColor);
+    current = t;
+    if (clock) {
+      clock.running = turnOf(t.fen);
+      clock.last = performance.now();
+    }
+    refresh();
+  }
+
+  function resign() {
+    if (!gameInProgress()) return;
+    thinkToken++;
+    thinking = false;
+    engine.stop();
+    resigned = playerColor;
+    refresh();
+  }
+
+  // ---------------------------------------------------------------- dialogs & events
+
+  function setupDialogs() {
+    const dlg = $("#dlg-new");
+    const form = dlg.querySelector("form");
+    const lvl = form.elements.level;
+    const syncPlayOpts = () => ($("#new-play-opts").disabled = form.elements.mode.value !== "play");
+    lvl.oninput = () => ($("#new-level-out").textContent = lvl.value);
+    form.addEventListener("change", syncPlayOpts);
+    $("#btn-new").onclick = () => {
+      lvl.value = settings().computerLevel;
+      $("#new-level-out").textContent = lvl.value;
+      form.elements.help.checked = settings().helpDuringPlay;
+      form.elements.time.value = settings().timeControl;
+      form.elements.fen.value = "";
+      syncPlayOpts();
+      dlg.showModal();
+    };
+    dlg.addEventListener("close", () => {
+      if (dlg.returnValue !== "ok") return;
+      const f = form.elements;
+      const fen = f.fen.value.trim();
+      if (fen && !validateFen(fen).ok) return alert("That FEN isn't a valid position: " + validateFen(fen).error);
+      ctx.settings.computerLevel = Number(f.level.value);
+      ctx.settings.helpDuringPlay = f.help.checked;
+      ctx.settings.timeControl = f.time.value;
+      ctx.saveSettings();
+      let color = f.color.value;
+      if (color === "random") color = Math.random() < 0.5 ? "w" : "b";
+      newGame({ newMode: f.mode.value, color, fen: fen || undefined, tc: f.mode.value === "play" ? f.time.value : "none" });
+    });
+
+    const imp = $("#dlg-import");
+    const impForm = imp.querySelector("form");
+    $("#btn-import").onclick = () => {
+      impForm.elements.text.value = "";
+      $("#import-error").textContent = "";
+      imp.showModal();
+    };
+    impForm.addEventListener("submit", (e) => {
+      if (e.submitter?.value !== "ok") return;
+      const text = impForm.elements.text.value.trim();
+      if (!text) return;
+      try {
+        loadPgnText(text);
+      } catch (err) {
+        e.preventDefault();
+        $("#import-error").textContent = "Couldn't read that. Check it's a complete PGN or FEN. (" + err.message + ")";
+        return;
+      }
+      refresh();
+    });
+
+    const exp = $("#dlg-export");
+    $("#btn-export").onclick = () => {
+      tree.headers.Result = pgnResult();
+      $("#export-pgn").value = tree.toPgn();
+      $("#export-fen").value = current.fen;
+      exp.showModal();
+    };
+    $("#btn-copy-pgn").onclick = async () => {
+      await navigator.clipboard.writeText($("#export-pgn").value);
+      toast("PGN copied");
+    };
+    $("#btn-download-pgn").onclick = () =>
+      download(`game-${new Date().toISOString().slice(0, 10)}.pgn`, $("#export-pgn").value, "application/x-chess-pgn");
+    $("#btn-save-game").onclick = () => {
+      persistGame(true);
+      toast("Saved to My games");
+    };
+  }
+
+  function setupEvents() {
+    $("#nav-start").onclick = () => goTo(tree.root);
+    $("#nav-back").onclick = () => goTo(current.parent);
+    $("#nav-fwd").onclick = () => goTo(current.children[0], true);
+    $("#nav-end").onclick = () => {
+      let n = current;
+      while (n.children.length) n = n.children[0];
+      goTo(n);
+    };
+    $("#btn-flip").onclick = () => {
+      board.flip();
+      refresh();
+    };
+    $("#btn-takeback").onclick = takeBack;
+    $("#btn-resign").onclick = () => confirm("Resign this game?") && resign();
+    $("#btn-hint").onclick = hint;
+    $("#btn-review").onclick = runReview;
+    $("#btn-mistakes").onclick = startDrill;
+    $("#mistake-drill").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-drill]");
+      if (b) drillAction(b.dataset.drill);
+    });
+    $("#btn-promote").onclick = () => {
+      tree.promote(current);
+      refresh();
+    };
+    $("#btn-delete").onclick = () => goTo(tree.remove(current));
+    $("#engine-toggle").onchange = (e) => {
+      engineOn = e.target.checked;
+      refresh();
+    };
+    $("#btn-reply").onclick = () => {
+      autoReply = !autoReply;
+      renderPanels();
+    };
+    $("#btn-best").onclick = () => {
+      const best = cache.get(current.fen)?.best ?? shownLines[0]?.pv[0];
+      if (best) goTo(tree.play(current, uciToMove(best)), true);
+    };
+    $("#btn-play-here").onclick = () => {
+      const fen = current.fen;
+      newGame({ newMode: "play", color: turnOf(fen), fen, tc: "none" });
+      toast(`You play ${colorName(turnOf(fen))} from here`);
+    };
+    $("#btn-editor").onclick = () => ctx.switchMode("editor", { fen: current.fen });
+    $("#comment").addEventListener("input", (e) => {
+      current.comment = e.target.value;
+      clearTimeout(setupEvents.t);
+      setupEvents.t = setTimeout(renderMoves, 400);
+      if (gameId) persistGame();
+    });
+
+    $("#moves").addEventListener("click", (e) => {
+      const id = e.target.closest(".mv")?.dataset.id;
+      if (id) goTo(findNode(Number(id)));
+    });
+
+    $("#engine-lines").addEventListener("click", (e) => {
+      const add = e.target.closest(".add-line");
+      const line = shownLines[(add ?? e.target.closest(".line"))?.dataset.i];
+      if (!line?.pv[0]) return;
+      if (add) {
+        let n = current;
+        for (const u of line.pv.slice(0, 16)) n = tree.play(n, uciToMove(u)) ?? n;
+        renderMoves();
+        return toast("Line added — press → to step through it");
+      }
+      goTo(tree.play(current, uciToMove(line.pv[0])), true);
+    });
+
+    $("#graph").addEventListener("click", (e) => {
+      const line = tree.mainline();
+      const rect = e.currentTarget.getBoundingClientRect();
+      const i = Math.round(((e.clientX - rect.left) / rect.width) * (line.length - 1));
+      goTo(line[Math.max(0, Math.min(line.length - 1, i))]);
+    });
+  }
+
+  setupDialogs();
+  setupEvents();
+
+  return {
+    dests,
+    onMove,
+    enter(args = {}) {
+      active = true;
+      if (args.gameId) {
+        const g = getGame(args.gameId);
+        if (g) {
+          loadPgnText(g.pgn, g.id);
+          if (g.you) board.setOrientation(g.you);
+        }
+      } else if (args.pgn) {
+        loadPgnText(args.pgn);
+        if (args.orientation) board.setOrientation(args.orientation);
+      } else if (args.fen) {
+        if (args.play) newGame({ newMode: "play", color: args.color ?? turnOf(args.fen), fen: args.fen, tc: "none" });
+        else {
+          resetGameState();
+          mode = "analysis";
+          tree.reset(args.fen);
+          current = tree.root;
+          board.setOrientation(args.orientation ?? turnOf(args.fen));
+        }
+      } else {
+        board.setOrientation(mode === "play" ? playerColor : board.orientation);
+      }
+      if (clock?.running && gameInProgress()) {
+        clock.last = performance.now();
+        clockTimer ??= setInterval(tickClock, 100);
+      }
+      refresh();
+    },
+    exit() {
+      active = false;
+      engine.stop();
+      if (thinking) {
+        thinkToken++;
+        thinking = false;
+      }
+      // pause the clock while away
+      clearInterval(clockTimer);
+      clockTimer = null;
+      tickClock();
+      $("#clock-top").hidden = $("#clock-bottom").hidden = true;
+      board.setArrows([]);
+      board.setMarks({});
+    },
+    onKey(e) {
+      if (drill) return false;
+      const keys = {
+        ArrowLeft: () => goTo(current.parent),
+        ArrowRight: () => goTo(current.children[0], true),
+        Home: () => goTo(tree.root),
+        End: () => $("#nav-end").click(),
+        f: () => $("#btn-flip").click(),
+      };
+      if (!keys[e.key]) return false;
+      keys[e.key]();
+      return true;
+    },
+    onSettingsChanged(name) {
+      if (["depth", "lines", "helpDuringPlay", "showArrows"].includes(name)) refresh();
+    },
+  };
+}

@@ -17,6 +17,7 @@ function makeNode(parent, move, fen) {
     eval: null, // { cp, mate } from White's point of view, set by the engine
     best: null, // engine's best move (uci) in this position
     tag: null, // review verdict for the move that led here
+    comment: "", // your note on this move
   };
 }
 
@@ -88,7 +89,12 @@ export class GameTree {
     this.reset(headers.FEN || DEFAULT_POSITION);
     this.headers = headers;
     let n = this.root;
-    for (const m of history) n = this.play(n, { from: m.from, to: m.to, promotion: m.promotion });
+    const comments = new Map((chess.getComments?.() ?? []).map((c) => [c.fen, c.comment]));
+    if (comments.has(this.root.fen)) this.root.comment = comments.get(this.root.fen);
+    for (const m of history) {
+      n = this.play(n, { from: m.from, to: m.to, promotion: m.promotion });
+      if (comments.has(n.fen)) n.comment = comments.get(n.fen);
+    }
   }
 
   toPgn() {
@@ -122,7 +128,8 @@ function moveNumber(node, force) {
 }
 
 function san(node) {
-  return node.move.san + (NAG[node.tag] ?? "");
+  const note = node.comment ? ` {${node.comment.replace(/[{}]/g, "")}}` : "";
+  return node.move.san + (NAG[node.tag] ?? "") + note;
 }
 
 function moveText(parent, force) {
@@ -131,7 +138,7 @@ function moveText(parent, force) {
   while (cur.children.length) {
     const [main, ...variations] = cur.children;
     parts.push(moveNumber(main, force) + san(main));
-    force = false;
+    force = !!main.comment;
     for (const v of variations) {
       const rest = moveText(v, false);
       parts.push(`(${moveNumber(v, true)}${san(v)}${rest ? " " + rest : ""})`);

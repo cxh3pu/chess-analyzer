@@ -9,16 +9,20 @@
 <body>
   <header class="topbar">
     <h1>Chess Analyzer</h1>
-    <nav>
-      <button id="btn-new" class="btn primary">New game</button>
-      <button id="btn-import" class="btn">Import</button>
-      <button id="btn-export" class="btn">Export</button>
-      <button id="btn-settings" class="btn">Settings</button>
+    <nav class="tabs" id="tabs">
+      <button data-mode="analysis" class="tab active">Play &amp; analyse</button>
+      <button data-mode="puzzles" class="tab">Puzzles</button>
+      <button data-mode="openings" class="tab">Openings</button>
+      <button data-mode="endgames" class="tab">Endgames</button>
+      <button data-mode="coords" class="tab">Coordinates</button>
+      <button data-mode="progress" class="tab">My games</button>
     </nav>
+    <button id="btn-settings" class="btn">Settings</button>
   </header>
 
   <main class="layout">
     <section class="board-area">
+      <div id="clock-top" class="clock" hidden></div>
       <div class="board-row">
         <div id="evalbar" class="evalbar" title="Who's better: White fills from the bottom">
           <div class="evalbar-white"></div>
@@ -27,21 +31,33 @@
         <div class="board-wrap">
           <div id="board"></div>
           <div id="promotion" class="promotion" hidden></div>
+          <div id="coord-target" class="coord-target" hidden></div>
         </div>
       </div>
-      <div class="controls">
+      <div id="clock-bottom" class="clock" hidden></div>
+      <div class="controls" id="nav-controls">
         <button class="btn icon" id="nav-start" title="Start (Home)">⏮</button>
         <button class="btn icon" id="nav-back" title="Back (←)">◀</button>
         <button class="btn icon" id="nav-fwd" title="Forward (→)">▶</button>
         <button class="btn icon" id="nav-end" title="End (End)">⏭</button>
         <button class="btn icon" id="btn-flip" title="Flip board (F)">⇅</button>
       </div>
+      <p class="muted small board-tip">Right-click a square to circle it, right-drag to draw an arrow.</p>
     </section>
 
-    <aside class="panel">
+    <!-- ============================================================ PLAY & ANALYSE -->
+    <aside class="panel" data-panel="analysis">
+      <div class="row tight">
+        <button id="btn-new" class="btn primary">New game</button>
+        <button id="btn-import" class="btn">Import</button>
+        <button id="btn-export" class="btn">Export</button>
+        <button id="btn-editor" class="btn">Set up position</button>
+      </div>
       <div id="status" class="status"></div>
+      <div id="opening-name" class="opening muted small"></div>
 
       <div id="play-bar" class="row" hidden>
+        <button id="btn-hint" class="btn" title="Shows the engine's best move for a moment">Hint</button>
         <button id="btn-takeback" class="btn">Take back</button>
         <button id="btn-resign" class="btn">Resign</button>
       </div>
@@ -56,11 +72,12 @@
           </label>
         </div>
         <div id="engine-lines" class="lines"></div>
-        <div class="row">
+        <div class="row" id="engine-buttons">
           <button id="btn-best" class="btn small">Play best move</button>
           <button id="btn-reply" class="btn small" title="After you try a move, the engine answers it">Engine answers my moves: <b id="reply-state">off</b></button>
+          <button id="btn-play-here" class="btn small" title="Play the computer from this position">Play from here</button>
         </div>
-        <p id="engine-hidden" class="muted" hidden>Engine help is off while you play. It switches on when the game ends — or turn on “Engine help during play” in Settings.</p>
+        <p id="engine-hidden" class="muted" hidden>Engine help is off while you play. It switches on when the game ends — or turn on “Engine help during play” in Settings. The Hint button still works.</p>
       </div>
 
       <div id="review-box" class="card" hidden>
@@ -68,6 +85,10 @@
         <svg id="graph" class="graph" viewBox="0 0 100 30" preserveAspectRatio="none"></svg>
         <div id="review-summary" class="summary"></div>
         <p id="move-verdict" class="verdict"></p>
+        <div class="row">
+          <button id="btn-mistakes" class="btn small primary" hidden>Practise my mistakes</button>
+        </div>
+        <div id="mistake-drill" class="drill" hidden></div>
       </div>
       <button id="btn-review" class="btn primary wide" hidden>Review this game</button>
 
@@ -81,9 +102,167 @@
           <button id="btn-promote" class="btn small">Make main line</button>
           <button id="btn-delete" class="btn small">Delete from here</button>
         </div>
+        <textarea id="comment" class="comment" rows="2" placeholder="Note on this move (saved with the game)…"></textarea>
+      </div>
+    </aside>
+
+    <!-- ============================================================ BOARD EDITOR -->
+    <aside class="panel" data-panel="editor" hidden>
+      <div class="status">Set up a position</div>
+      <div class="card">
+        <p class="muted small">Pick a piece, then click squares to place it. Click a square again with the same piece to remove it.</p>
+        <div id="editor-palette" class="palette"></div>
+        <div class="row">
+          <label>Side to move
+            <select id="editor-turn"><option value="w">White</option><option value="b">Black</option></select>
+          </label>
+        </div>
+        <div class="row small" id="editor-castling">
+          <label><input type="checkbox" value="K" checked> White O-O</label>
+          <label><input type="checkbox" value="Q" checked> White O-O-O</label>
+          <label><input type="checkbox" value="k" checked> Black O-O</label>
+          <label><input type="checkbox" value="q" checked> Black O-O-O</label>
+        </div>
+        <label class="stack">FEN<input type="text" id="editor-fen"></label>
+        <p id="editor-error" class="error"></p>
+        <div class="row">
+          <button id="editor-start" class="btn small">Starting position</button>
+          <button id="editor-clear" class="btn small">Empty board</button>
+        </div>
+        <div class="row">
+          <button id="editor-analyse" class="btn primary">Analyse this</button>
+          <button id="editor-play" class="btn">Play it vs computer</button>
+          <button id="editor-cancel" class="btn">Cancel</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ============================================================ PUZZLES -->
+    <aside class="panel" data-panel="puzzles" hidden>
+      <div class="stats-row">
+        <div class="stat"><span class="stat-num" id="pz-rating">1200</span><span class="muted small">Puzzle rating</span></div>
+        <div class="stat"><span class="stat-num" id="pz-streak">0</span><span class="muted small">Streak</span></div>
+        <div class="stat"><span class="stat-num" id="pz-solved">0</span><span class="muted small">Solved</span></div>
+      </div>
+      <div id="pz-status" class="status">Loading puzzles…</div>
+      <div class="card">
+        <div class="row">
+          <button id="pz-hint" class="btn">Hint</button>
+          <button id="pz-solution" class="btn">Show solution</button>
+          <button id="pz-retry" class="btn">Retry</button>
+          <button id="pz-next" class="btn primary">Next puzzle</button>
+        </div>
+        <div class="row">
+          <button id="pz-analyse" class="btn small">Analyse this position</button>
+        </div>
+        <p id="pz-info" class="muted small"></p>
+      </div>
+      <div class="card">
+        <div class="card-head"><strong>Choose puzzles</strong></div>
+        <label class="stack">Theme <select id="pz-theme"></select></label>
+        <label class="stack">Difficulty
+          <select id="pz-difficulty">
+            <option value="-300">Easiest (−300)</option>
+            <option value="-150">Easier (−150)</option>
+            <option value="0" selected>Normal (my rating)</option>
+            <option value="150">Harder (+150)</option>
+            <option value="300">Hardest (+300)</option>
+          </select>
+        </label>
+        <div id="pz-history" class="history"></div>
+      </div>
+    </aside>
+
+    <!-- ============================================================ OPENINGS -->
+    <aside class="panel" data-panel="openings" hidden>
+      <div id="op-status" class="status">Pick an opening to practise</div>
+      <div class="card" id="op-drill-card" hidden>
+        <div class="card-head"><strong id="op-title"></strong></div>
+        <div id="op-line" class="op-line"></div>
+        <div class="row">
+          <button id="op-hint" class="btn">Hint</button>
+          <button id="op-restart" class="btn">Restart</button>
+          <button id="op-random" class="btn">Random from my list</button>
+          <button id="op-analyse" class="btn small">Analyse</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <strong>Openings</strong>
+          <label class="switch small">I play
+            <select id="op-side"><option value="w">White</option><option value="b">Black</option></select>
+          </label>
+        </div>
+        <input type="text" id="op-search" placeholder="Search: Sicilian, Ruy Lopez, London, B20…">
+        <div class="row tight small">
+          <label><input type="checkbox" id="op-favs-only"> Only my list ★</label>
+        </div>
+        <div id="op-list" class="op-list"></div>
+      </div>
+    </aside>
+
+    <!-- ============================================================ ENDGAMES -->
+    <aside class="panel" data-panel="endgames" hidden>
+      <div id="eg-status" class="status">Pick an endgame to practise</div>
+      <div class="card" id="eg-controls" hidden>
+        <div class="card-head"><strong id="eg-title"></strong></div>
+        <p id="eg-goal" class="muted"></p>
+        <div class="row">
+          <button id="eg-hint" class="btn">Hint</button>
+          <button id="eg-takeback" class="btn">Take back</button>
+          <button id="eg-restart" class="btn">Restart</button>
+          <button id="eg-analyse" class="btn small">Analyse</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><strong>Endgames</strong><span class="muted small">You play against full-strength Stockfish</span></div>
+        <div id="eg-list" class="eg-list"></div>
+      </div>
+    </aside>
+
+    <!-- ============================================================ COORDINATES -->
+    <aside class="panel" data-panel="coords" hidden>
+      <div id="co-status" class="status">Click the square that's named. 30 seconds.</div>
+      <div class="card">
+        <div class="stats-row">
+          <div class="stat"><span class="stat-num" id="co-score">0</span><span class="muted small">Score</span></div>
+          <div class="stat"><span class="stat-num" id="co-time">30</span><span class="muted small">Seconds</span></div>
+          <div class="stat"><span class="stat-num" id="co-best">0</span><span class="muted small">Best</span></div>
+        </div>
+        <div class="row">
+          <label>Board from
+            <select id="co-side"><option value="w">White's side</option><option value="b">Black's side</option><option value="random">Random</option></select>
+          </label>
+          <label><input type="checkbox" id="co-show"> Show coordinates</label>
+        </div>
+        <div class="row"><button id="co-start" class="btn primary wide">Start</button></div>
+      </div>
+    </aside>
+
+    <!-- ============================================================ PROGRESS -->
+    <aside class="panel" data-panel="progress" hidden>
+      <div class="card">
+        <div class="card-head"><strong>Progress</strong></div>
+        <div id="pr-stats" class="pr-stats"></div>
+        <svg id="pr-graph" class="graph" viewBox="0 0 100 30" preserveAspectRatio="none"></svg>
+        <p class="muted small">Puzzle rating over your last 100 puzzles</p>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <strong>Saved games</strong>
+          <span class="muted small">Games against the computer save themselves</span>
+        </div>
+        <div id="pr-games" class="games"></div>
+        <div class="row">
+          <button id="pr-export" class="btn small">Download all as PGN</button>
+          <button id="pr-backup" class="btn small">Back up everything</button>
+          <label class="btn small file-btn">Restore backup<input type="file" id="pr-restore" accept=".json" hidden></label>
+        </div>
       </div>
     </aside>
   </main>
+
+  <div id="toast" class="toast" hidden></div>
 
   <!-- New game -->
   <dialog id="dlg-new">
@@ -96,11 +275,24 @@
       </fieldset>
       <fieldset id="new-play-opts">
         <legend>You play</legend>
-        <label><input type="radio" name="color" value="w" checked> White</label>
-        <label><input type="radio" name="color" value="b"> Black</label>
-        <label><input type="radio" name="color" value="random"> Random</label>
+        <div class="row tight">
+          <label><input type="radio" name="color" value="w" checked> White</label>
+          <label><input type="radio" name="color" value="b"> Black</label>
+          <label><input type="radio" name="color" value="random"> Random</label>
+        </div>
         <label class="stack">Computer strength: <b id="new-level-out"></b>
           <input type="range" name="level" min="0" max="20" step="1">
+        </label>
+        <label class="stack">Time control
+          <select name="time">
+            <option value="none">No clock</option>
+            <option value="1+0">1 min (bullet)</option>
+            <option value="3+2">3 min + 2 s</option>
+            <option value="5+0">5 min (blitz)</option>
+            <option value="10+0">10 min (rapid)</option>
+            <option value="15+10">15 min + 10 s</option>
+            <option value="30+0">30 min (classical)</option>
+          </select>
         </label>
         <label><input type="checkbox" name="help"> Engine help during play</label>
       </fieldset>
@@ -132,11 +324,12 @@
   <dialog id="dlg-export">
     <form method="dialog">
       <h2>Export</h2>
-      <label class="stack">PGN (with your variations)<textarea id="export-pgn" rows="8" readonly></textarea></label>
+      <label class="stack">PGN (with your side lines and notes)<textarea id="export-pgn" rows="8" readonly></textarea></label>
       <label class="stack">Current position (FEN)<input id="export-fen" type="text" readonly></label>
       <menu>
         <button type="button" id="btn-copy-pgn" class="btn">Copy PGN</button>
         <button type="button" id="btn-download-pgn" class="btn">Download .pgn</button>
+        <button type="button" id="btn-save-game" class="btn">Save to My games</button>
         <button value="close" class="btn primary">Close</button>
       </menu>
     </form>
@@ -146,18 +339,24 @@
   <dialog id="dlg-settings">
     <form method="dialog" id="settings-form">
       <h2>Settings</h2>
+      <h3>Board colours</h3>
+      <div id="gallery-boards" class="gallery"></div>
+      <h3>Pieces</h3>
+      <div id="gallery-pieces" class="gallery"></div>
+      <h3>Piece colours <span class="muted small">(for Classic and Simple pieces)</span></h3>
+      <div id="gallery-piece-colors" class="gallery"></div>
+      <h3>App theme</h3>
+      <div id="gallery-themes" class="gallery"></div>
+
       <div class="settings-grid">
         <fieldset>
-          <legend>Look</legend>
-          <label class="stack">Theme <select name="theme" id="theme-select"></select></label>
-          <label class="stack">Piece size <input type="range" name="pieceSize" min="50" max="100"></label>
+          <legend>Board</legend>
+          <label class="stack">Piece size: <b data-out="pieceSize"></b>%<input type="range" name="pieceSize" min="50" max="100"></label>
           <label><input type="checkbox" name="showCoords"> Show coordinates</label>
-          <label><input type="checkbox" name="showArrows"> Show best-move arrow</label>
+          <label><input type="checkbox" name="showArrows"> Show best-move arrows</label>
           <label><input type="checkbox" name="showEvalBar"> Show evaluation bar</label>
-          <details>
-            <summary>Custom colours</summary>
-            <div id="color-pickers" class="color-grid"></div>
-          </details>
+          <label><input type="checkbox" name="animate"> Slide pieces</label>
+          <label><input type="checkbox" name="sound"> Sounds</label>
         </fieldset>
         <fieldset>
           <legend>Analysis</legend>
@@ -172,6 +371,10 @@
           <label class="stack">Think time (ms): <b data-out="computerThinkMs"></b><input type="range" name="computerThinkMs" min="100" max="5000" step="100"></label>
         </fieldset>
       </div>
+      <details>
+        <summary>Custom colours (fine-tune any single colour)</summary>
+        <div id="color-pickers" class="color-grid"></div>
+      </details>
       <menu>
         <button type="button" id="btn-reset-settings" class="btn">Reset to defaults</button>
         <button value="close" class="btn primary">Done</button>
