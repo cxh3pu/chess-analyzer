@@ -11,6 +11,7 @@
 
 import { Chess } from "../vendor/chess.js";
 import { getProgress, updateProgress } from "./library.js";
+import { addMistakes } from "./bank.js";
 import { gradeMove, explainMove, GRADES, BAD, playLine, lineText, forYou } from "./judge.js";
 import { play, playMove } from "./sound.js";
 import {
@@ -207,6 +208,9 @@ export function createCoach(ctx) {
       else p.coach.bad++;
       if (g.tag === "brilliant") p.coach.brilliant++;
     });
+    const bestUci = r.before?.[0]?.pv?.[0];
+    if ((g.tag === "mistake" || g.tag === "blunder") && bestUci && bestUci !== uci)
+      addMistakes([{ fen: before, best: bestUci, played: uci, san, tag: g.tag, source: "coach" }]);
 
     if (sub === "challenge") {
       const ok = g.isBest || g.tag === "brilliant" || g.tag === "great" || (!strict && g.drop < 2);
@@ -607,9 +611,7 @@ export function createCoach(ctx) {
   $("#co-tabs").addEventListener("click", (e) => {
     const b = e.target.closest("[data-co]");
     if (!b || b.dataset.co === sub) return;
-    if (phase !== "setup" && phase !== "over" && hist.length && !confirm("Leave this game?")) return;
-    sub = b.dataset.co;
-    showSetup();
+    ctx.switchMode("coach", { tab: b.dataset.co });
   });
   $("#co-level").oninput = (e) => ($("#co-level-out").textContent = e.target.value);
   $("#co-go").onclick = begin;

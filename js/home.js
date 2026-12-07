@@ -2,6 +2,8 @@
 
 import { listGames, getProgress } from "./library.js";
 import { strengthReport } from "./report.js";
+import { bankStats, activityOn, streak, recentDays, dayKey } from "./bank.js";
+import { suggestedBot } from "./bots.js";
 import { $, escapeHtml } from "./util.js";
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -60,8 +62,54 @@ export function createHome(ctx, analysis) {
       ctx.settings.autoReview ? "You get a full review when the game ends." : "Review the game from the Play page when it ends."
     }`;
 
+    renderPlan(games, pz);
+
     $("#home-recent").innerHTML =
       games.slice(0, 5).map((g) => gameRow(g)).join("") || `<p class="muted">No games yet. Your games against the computer are saved here automatically.</p>`;
+  }
+
+  // Four things a day, every day. Small and steady beats big and rare.
+  function renderPlan(games, pz) {
+    const now = new Date().toDateString();
+    const act = activityOn();
+    const bank = bankStats();
+    const bot = suggestedBot();
+    const puzzles = pz.history.filter((h) => h.at && new Date(h.at).toDateString() === now).length;
+    const serious = games.some((g) => g.saved && new Date(g.saved).toDateString() === now && g.you && (g.summary || g.online || g.bot));
+    const trained = ["openings", "endgames", "coords", "coach", "challenge"].some((k) => act[k]);
+    const items = [
+      { done: puzzles >= 10, title: "Warm up: 10 puzzles", note: `${Math.min(puzzles, 10)} / 10 today — tactics win most games below master level`, go: `data-go="puzzles"`, btn: "Puzzles" },
+      {
+        done: bank.due === 0,
+        title: "Fix your mistakes",
+        note: bank.total ? (bank.due ? `${bank.due} due — your own errors, until they're gone` : `Nothing due · ${bank.mastered} of ${bank.total} mastered`) : "Fills up from your reviewed games",
+        go: `data-go="mistakes"`, btn: "Review",
+      },
+      {
+        done: serious,
+        title: "Play a real game, then study it",
+        note: `A longer game against a bot or a friend, reviewed at the end. Your next bot: ${bot.avatar} ${bot.name.split(" ")[0]} (${bot.rating})`,
+        go: `data-go="bots"`, btn: "Play",
+      },
+      { done: trained, title: "Sharpen one skill", note: "An opening line, an endgame, a coach game or the best-move challenge", go: `data-go="coach" data-tab="challenge"`, btn: "Train" },
+    ];
+    const n = items.filter((i) => i.done).length;
+    $("#home-plan").innerHTML = items
+      .map((i) => `<div class="plan-item${i.done ? " done" : ""}"><span class="tick">${i.done ? "✓" : ""}</span><span class="pi-text"><b>${i.title}</b><span class="muted small">${escapeHtml(i.note)}</span></span><button class="btn small" ${i.go}>${i.btn}</button></div>`)
+      .join("");
+    $("#home-plan-count").textContent = n === items.length ? "Done for today — come back tomorrow 💪" : `${n} of ${items.length} done`;
+    // puzzles and games from before the training log existed count too
+    const known = new Map();
+    for (const t of [...pz.history.map((h) => h.at), ...games.map((g) => g.saved && Date.parse(g.saved))]) {
+      if (!t) continue;
+      const d = dayKey(t);
+      known.set(d, (known.get(d) ?? 0) + 1);
+    }
+    const s = streak(new Set(known.keys()));
+    $("#home-streak").textContent = s.days ? `🔥 ${s.days}-day streak${s.best > s.days ? ` · best ${s.best}` : ""}` : s.best ? `Best streak ${s.best} days — start a new one` : "Start your streak today";
+    $("#home-days").innerHTML = recentDays(28, known)
+      .map((d) => `<span class="day l${d.count === 0 ? 0 : d.count < 5 ? 1 : d.count < 15 ? 2 : 3}" title="${d.day}: ${d.count} training actions"></span>`)
+      .join("");
   }
 
   $("#home-quick").onclick = () => {

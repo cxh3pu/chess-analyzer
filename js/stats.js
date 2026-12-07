@@ -261,7 +261,7 @@ export function createStats(ctx) {
 
   $("#stats-tabs").addEventListener("click", (e) => {
     const b = e.target.closest("[data-stab]");
-    if (b) showTab(b.dataset.stab);
+    if (b && b.dataset.stab !== tab) ctx.switchMode("stats", { tab: b.dataset.stab });
   });
   let resizeTimer;
   window.addEventListener("resize", () => {
@@ -273,7 +273,7 @@ export function createStats(ctx) {
     dests: () => [],
     onMove() {},
     enter(args = {}) {
-      showTab(args.tab ?? tab);
+      showTab(args.tab ?? "overview");
     },
     exit() {},
   };

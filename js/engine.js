@@ -54,12 +54,14 @@ export class Engine {
     this.pending = null;
     this.job = job;
     await this.ready;
-    const { depth, movetime, multipv = 1, skill = 20 } = job.opts;
+    const { depth, movetime, multipv = 1, skill = 20, elo = null } = job.opts;
     job.whiteToMove = job.fen.split(" ")[1] === "w";
     this.#send(`setoption name MultiPV value ${multipv}`);
     this.#send(`setoption name Skill Level value ${skill}`);
+    this.#send(`setoption name UCI_LimitStrength value ${elo ? "true" : "false"}`);
+    if (elo) this.#send(`setoption name UCI_Elo value ${Math.max(1320, Math.min(3190, elo))}`);
     this.#send(`position fen ${job.fen}`);
-    this.#send(movetime ? `go movetime ${movetime}` : `go depth ${depth}`);
+    this.#send(movetime && depth ? `go depth ${depth} movetime ${movetime}` : movetime ? `go movetime ${movetime}` : `go depth ${depth}`);
   }
 
   #onLine(line) {

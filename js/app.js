@@ -18,6 +18,9 @@ import { createCoords } from "./coords.js";
 import { createHome } from "./home.js";
 import { createStats } from "./stats.js";
 import { createCoach } from "./coach.js";
+import { createBots } from "./bots.js";
+import { createOnline } from "./online.js";
+import { createReview } from "./review.js";
 
 // Every colour you can fine-tune, grouped by where it comes from
 const COLOR_GROUPS = {
@@ -87,11 +90,33 @@ ctx.engine = new Engine("vendor/stockfish/stockfish-19-lite-single.js");
 
 const modes = {};
 let activeName = null;
-const TRAIN = ["openings", "endgames", "coords"];
+const TRAIN = ["openings", "endgames", "coords", "mistakes"];
 // which top-bar button lights up for each page
-const NAV_OF = { editor: "analysis", coach: "analysis", openings: "train", endgames: "train", coords: "train" };
+const NAV_OF = { editor: "analysis", coach: "analysis", bots: "analysis", online: "analysis", openings: "train", endgames: "train", coords: "train", mistakes: "train" };
 
-ctx.switchMode = (name, args) => {
+// Every page change is a browser-history step, so the phone's back button,
+// the browser's back button and the ← in the top bar all go back to where you were.
+let depth = history.state?.depth ?? 0; // survives a reload
+function remember(name, args, replace) {
+  const keep = args?.tab ? { tab: args.tab } : null; // only light args survive history (a tab), not game data
+  const hash = "#" + name + (keep?.tab ? "/" + keep.tab : "");
+  if (replace) history.replaceState({ name, args: keep, depth }, "", hash);
+  else if (history.state?.name !== name || history.state?.args?.tab !== keep?.tab) {
+    depth++;
+    history.pushState({ name, args: keep, depth }, "", hash);
+  }
+  $("#app-back").hidden = depth === 0;
+}
+window.addEventListener("popstate", (e) => {
+  const st = e.state;
+  if (!st?.name || !modes[st.name]) return;
+  depth = st.depth ?? 0;
+  ctx.switchMode(st.name, st.args ?? undefined, { fromHistory: true });
+  $("#app-back").hidden = depth === 0;
+});
+$("#app-back").onclick = () => history.back();
+
+ctx.switchMode = (name, args, { fromHistory = false, replace = false } = {}) => {
   if (name === "train") name = load("lastTrain", "openings");
   if (!modes[name]) return;
   if (TRAIN.includes(name)) save("lastTrain", name);
@@ -107,7 +132,7 @@ ctx.switchMode = (name, args) => {
   board.setMarks?.({});
   active.enter(args ?? {});
   window.scrollTo({ top: 0 });
-  if (location.hash.slice(1) !== name) history.replaceState(null, "", "#" + name);
+  if (!fromHistory) remember(name, args, replace);
 };
 
 // Pages without a board
@@ -120,6 +145,9 @@ modes.openings = createOpenings(ctx);
 modes.endgames = createEndgames(ctx);
 modes.coords = createCoords(ctx);
 modes.coach = createCoach(ctx);
+modes.bots = createBots(ctx);
+modes.online = createOnline(ctx);
+modes.mistakes = createReview(ctx);
 modes.home = createHome(ctx, modes.analysis);
 ctx.currentFen = () => modes.analysis.currentFen();
 modes.stats = createStats(ctx);
@@ -375,10 +403,11 @@ function setupSettings() {
 
 setupSettings();
 applyLook();
-const startPage = location.hash.slice(1);
-ctx.switchMode(modes[startPage] && startPage !== "editor" ? startPage : "home");
-window.addEventListener("hashchange", () => {
-  const name = location.hash.slice(1);
-  if (modes[name] && name !== activeName) ctx.switchMode(name);
-});
+const [startPage, startTab] = location.hash.slice(1).split("/");
+const joinCode = new URLSearchParams(location.search).get("join");
+if (joinCode) {
+  // an invite link: open the game and drop ?join= so a reload doesn't join again
+  history.replaceState(null, "", location.pathname + "#online");
+  ctx.switchMode("online", { join: joinCode }, { replace: true });
+} else ctx.switchMode(modes[startPage] && startPage !== "editor" ? startPage : "home", startTab ? { tab: startTab } : undefined, { replace: true });
 window.appReady = true;

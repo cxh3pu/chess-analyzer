@@ -89,6 +89,30 @@ export const PIECE_COLORS = {
 };
 
 // ---------------------------------------------------------------------
+// Bots to play. Copy a line to add your own.
+//   rating   roughly how strong it plays (a guide, not an official rating)
+//   elo      Stockfish's own strength limit (1320–3190). Used when set.
+//   skill    Stockfish skill level 0–20, depth = how far it looks,
+//   blunder  chance (0–1) it picks a worse move on purpose — this is what
+//            makes the weak bots play like real beginners
+//   think    milliseconds per move
+// ---------------------------------------------------------------------
+export const BOTS = [
+  { id: "pip", name: "Pip", avatar: "🐣", rating: 400, skill: 0, depth: 1, blunder: 0.4, think: 300, style: "Just learned how the pieces move. Leaves things hanging.", hello: "Hi! Is the horse the one that jumps?" },
+  { id: "rosa", name: "Rosa", avatar: "🌱", rating: 600, skill: 0, depth: 2, blunder: 0.28, think: 300, style: "Knows the rules, still misses simple captures.", hello: "Let's have fun!" },
+  { id: "max", name: "Max", avatar: "🎒", rating: 800, skill: 1, depth: 3, blunder: 0.18, think: 400, style: "Club newcomer. Attacks, but forgets to defend.", hello: "I've been practising my openings." },
+  { id: "nadia", name: "Nadia", avatar: "📚", rating: 1000, skill: 3, depth: 5, blunder: 0.11, think: 500, style: "Solid basics, the odd blunder under pressure.", hello: "Good luck — you'll need it." },
+  { id: "leo", name: "Leo", avatar: "🦁", rating: 1200, skill: 5, depth: 7, blunder: 0.06, think: 600, style: "Aggressive club player. Punishes loose pieces.", hello: "I'm coming for your king." },
+  { id: "ivy", name: "Ivy", avatar: "🌿", rating: 1400, elo: 1400, think: 600, style: "Patient and positional. Hard to trick.", hello: "Take your time." },
+  { id: "tariq", name: "Tariq", avatar: "⚔️", rating: 1600, elo: 1600, think: 700, style: "Tactical. Sees two-move combinations.", hello: "Watch your back rank." },
+  { id: "mila", name: "Mila", avatar: "🎯", rating: 1800, elo: 1800, think: 800, style: "Strong club player. Rarely gives anything away.", hello: "Let's see what you've got." },
+  { id: "viktor", name: "Viktor", avatar: "🏰", rating: 2000, elo: 2000, think: 900, style: "Expert. Converts small advantages.", hello: "Expert level. No free gifts." },
+  { id: "sasha", name: "Sasha (IM)", avatar: "🎓", rating: 2300, elo: 2300, think: 1000, style: "International Master strength.", hello: "An honour. Let's play." },
+  { id: "gwen", name: "Gwen (GM)", avatar: "👑", rating: 2600, elo: 2600, think: 1200, style: "Grandmaster strength. Beat her and you're on the way.", hello: "Show me a grandmaster's patience." },
+  { id: "fish", name: "Stockfish", avatar: "🐟", rating: 3200, skill: 20, think: 2000, style: "Full strength. The final boss.", hello: "…" },
+];
+
+// ---------------------------------------------------------------------
 // Settings a first-time visitor starts with. All of these can be changed
 // in the Settings window; those choices are saved per browser.
 // ---------------------------------------------------------------------

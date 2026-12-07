@@ -6,6 +6,9 @@ import { GameTree } from "./tree.js";
 import { saveGame, getGame, updateProgress } from "./library.js";
 import { moveRecords, gameSummary, gameTakeaways, PHASES, PHASE_NAME } from "./report.js";
 import { gradeMove, GRADES, BAD } from "./judge.js";
+import { BOTS } from "../config.js";
+import { botMove, recordBotResult } from "./bots.js";
+import { addMistakes } from "./bank.js";
 import { play, playMove } from "./sound.js";
 import {
   $, colorName, turnOf, uciToMove, moveToUci, checkSquare, winPct, formatEval, pvToSan, uciToSan,
@@ -32,6 +35,7 @@ export function createAnalysis(ctx) {
   let shownLines = [];
   let hintsUsed = 0;
   let gameId = null;
+  let bot = null; // the bot you're playing (from config BOTS), or null for the plain level slider
   let reportColor = null; // whose play the game report is about (you, in games vs the computer)
   let savedOnEnd = false;
   let drill = null; // practise-my-mistakes state
@@ -165,7 +169,7 @@ export function createAnalysis(ctx) {
     const token = ++thinkToken;
     thinking = true;
     renderStatus();
-    const res = await engine.run(node.fen, { movetime: settings().computerThinkMs, skill: level });
+    const res = bot ? await botMove(engine, node.fen, bot) : await engine.run(node.fen, { movetime: settings().computerThinkMs, skill: level });
     if (token !== thinkToken) return;
     thinking = false;
     if (res.cancelled || !res.best || tip() !== node || !gameInProgress()) return active && refresh();
@@ -333,7 +337,9 @@ export function createAnalysis(ctx) {
     const label = bar.querySelector(".evalbar-label");
     const pct = e ? winPct(e) : 50;
     white.style.height = pct + "%";
-    label.textContent = e ? formatEval(e).replace("+", "") : "";
+    bar.classList.toggle("idle", !e); // engine hidden or off: greyed out rather than a misleading 50/50
+    bar.title = e ? "Who's better: White fills from the bottom" : "Evaluation hidden (engine off, or hidden while you play)";
+    label.textContent = !e ? "" : e.mate === 0 ? (e.winner === "w" ? "1-0" : "0-1") : formatEval(e).replace("+", "");
     const whiteAhead = pct >= 50;
     label.style.top = whiteAhead ? "auto" : "4px";
     label.style.bottom = whiteAhead ? "4px" : "auto";
@@ -401,6 +407,7 @@ export function createAnalysis(ctx) {
     reviewed = true;
     $("#review-progress").textContent = "";
     persistGame(true);
+    bankMistakes();
     play("end");
     refresh();
   }
@@ -489,6 +496,18 @@ export function createAnalysis(ctx) {
   }
 
   // ---------------------------------------------------------------- practise my mistakes
+
+  /** Your mistakes from a reviewed game go to Train → Mistakes, to come back until fixed. */
+  function bankMistakes() {
+    if (!reportColor) return;
+    const list = tree
+      .mainline()
+      .slice(1)
+      .filter((n) => (n.tag === "mistake" || n.tag === "blunder") && n.parent.best && n.move.color === reportColor)
+      .map((n) => ({ fen: n.parent.fen, best: n.parent.best, played: n.uci, san: n.move.san, tag: n.tag, source: "game", gameId, date: tree.headers.Date }));
+    const added = addMistakes(list);
+    if (added) setTimeout(() => toast(`${added} mistake${added === 1 ? "" : "s"} added to Train → Mistakes. They'll come back until you fix them.`, 4000), 1200);
+  }
 
   function mistakeNodes() {
     return tree
@@ -615,7 +634,9 @@ export function createAnalysis(ctx) {
       black: known(tree.headers.Black) ? tree.headers.Black : "Black",
       result: pgnResult(),
       you: reportColor ?? undefined,
-      level: mode === "play" ? level : undefined,
+      level: mode === "play" && !bot ? level : undefined,
+      bot: mode === "play" && bot ? bot.id : undefined,
+      botRating: mode === "play" && bot ? bot.rating : undefined,
       hints: mode === "play" ? hintsUsed : undefined,
       moves,
       opening: lastOpening(tip())?.name ?? "",
@@ -633,6 +654,10 @@ export function createAnalysis(ctx) {
     stopClock();
     play("end");
     persistGame();
+    if (bot && tree.mainline().length > 2) {
+      const r = recordBotResult(bot, pgnResult(), playerColor);
+      if (r) setTimeout(() => toast(`Your bot rating: ${r.rating} (${r.diff >= 0 ? "+" : ""}${r.diff})`, 3500), 600);
+    }
     if (settings().autoReview && tree.mainline().length > 2) setTimeout(() => active && !reviewing && !reviewed && runReview(), 400);
   }
 
@@ -729,13 +754,14 @@ export function createAnalysis(ctx) {
       if (resigned) return (el.textContent = `You resigned — ${colorName(resigned === "w" ? "b" : "w")} wins.`);
       if (flagged) return (el.textContent = `${flagged === playerColor ? "You ran" : "The computer ran"} out of time — ${colorName(flagged === "w" ? "b" : "w")} wins.`);
       const over = termOf(tip());
+      const them = bot ? `${bot.avatar} ${bot.name.split(" ")[0]}` : "The computer";
       if (over) {
-        const end = over.winner ? (over.winner === playerColor ? "You win! " : "The computer wins. ") : "";
+        const end = over.winner ? (over.winner === playerColor ? "You win! " : `${them} wins. `) : "";
         return (el.textContent = `${end}${over.text}.`);
       }
-      if (thinking && current === tip()) return (el.textContent = "Computer is thinking…");
+      if (thinking && current === tip()) return (el.textContent = `${them} is thinking…`);
       if (current !== tip()) return (el.textContent = "Looking at an earlier position — press End (⏭) to return to the game.");
-      return (el.textContent = `Your move (${colorName(t)})`);
+      return (el.textContent = `Your move (${colorName(t)})` + (bot ? ` · vs ${them} ${bot.rating}` : ""));
     }
     const over = termOf(current);
     el.textContent = over ? over.text : `${colorName(t)} to move`;
@@ -828,8 +854,9 @@ export function createAnalysis(ctx) {
     board.setMarks({});
   }
 
-  function newGame({ newMode, color, fen, tc }) {
+  function newGame({ newMode, color, fen, tc, botId = null }) {
     resetGameState();
+    bot = newMode === "play" && botId ? BOTS.find((b) => b.id === botId) ?? null : null;
     mode = newMode;
     playerColor = color;
     reportColor = newMode === "play" ? color : null;
@@ -837,7 +864,7 @@ export function createAnalysis(ctx) {
     tree.reset(fen);
     const date = new Date().toISOString().slice(0, 10).replaceAll("-", ".");
     if (mode === "play") {
-      const cpu = `Computer (level ${level})`;
+      const cpu = bot ? `${bot.name} (${bot.rating})` : `Computer (level ${level})`;
       tree.headers = color === "w" ? { White: "You", Black: cpu, Date: date } : { White: cpu, Black: "You", Date: date };
       if (tc && tc !== "none") tree.headers.TimeControl = tc;
       startClock(tc);
@@ -1071,6 +1098,10 @@ export function createAnalysis(ctx) {
           // games vs the computer from before reviews were automatic
           if (g.you && !g.summary && args.review !== false) setTimeout(() => active && !reviewing && !reviewed && runReview(), 300);
         }
+      } else if (args.botId) {
+        newGame({ newMode: "play", color: args.color ?? "w", tc: args.tc ?? "none", botId: args.botId });
+        const b = BOTS.find((x) => x.id === args.botId);
+        if (b?.hello) toast(`${b.avatar} ${b.name}: “${b.hello}”`, 3000);
       } else if (args.pgn) {
         loadPgnText(args.pgn);
         if (args.orientation) board.setOrientation(args.orientation);

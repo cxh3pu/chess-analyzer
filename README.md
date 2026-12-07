@@ -13,11 +13,32 @@ the engine when a page is opened straight from a file.)
 ## What's in it
 
 The top bar (a bottom bar on phones) has five places: **Home**, **Play**, **Puzzles**, **Train** and **Stats**,
-plus a sound on/off button and **Settings** (the gear).
+plus a sound on/off button and **Settings** (the gear). The **‹** at the top left goes back to wherever you were —
+so do the browser's back button and the phone's back gesture. Every page and tab is its own step, so you can always
+go back and forward.
 
 ### Home
-Start a **Quick game** (random colour, your usual level), pick game settings, resume a game in progress, jump to
-puzzles or training, and see your latest numbers and games.
+**Today's training** is a four-item plan for every day — 10 puzzles, clear your due mistakes, one real game you then
+study, one skill drill — with a 🔥 day streak and a four-week calendar. Below it: start a **Quick game**, **Choose a
+bot**, **Play a friend**, resume a game, and see your latest numbers and games.
+
+### Bots
+Twelve opponents from **Pip (400)** to **Stockfish (3200)**. The weak ones look only a move or two ahead and
+sometimes play a worse move on purpose, like a real beginner; from 1400 up they use Stockfish's own rating limit.
+Every result moves your **bot rating**, and the page suggests the next bot to beat — climb the ladder.
+
+### Play a friend online
+**Play → ⋯ → Play a friend online** (or **Play a friend** on Home): create a game, then copy or share the link (or
+read out the 6-letter code). Your friend opens it and the game starts — choose colours and a clock first. There's
+chat, draw offers, resign and rematch (colours swap); finished games are saved and can be analysed like any other.
+If either of you reloads or loses signal, the game reconnects by itself.
+
+How it connects: moves and chat go straight from one browser to the other (WebRTC). To find each other, the two
+browsers first swap a few set-up messages through free public MQTT brokers (HiveMQ, EMQX, Eclipse Mosquitto),
+encrypted with a key made from the game code so the brokers can't read them; a Google STUN server tells each
+browser its public internet address. No account, nothing stored on a server. Limits: those are free services with
+no guarantee, and some strict networks (some mobile carriers, office firewalls) block direct connections — then
+the game can't start; try Wi-Fi.
 
 ### Play & analyse
 | You want to… | Do this |
@@ -78,7 +99,9 @@ with each result. Pick a theme (48) and easier or harder puzzles.
 
 ### Train
 **Openings** (3,865 named lines; star yours and drill them from memory), **Endgames** (12 classic positions vs
-full-strength Stockfish) and **Coordinates** (30-second square-naming drill). Switch between them with the tabs at
+full-strength Stockfish), **Coordinates** (30-second square-naming drill) and **Mistakes** — your own mistakes and
+blunders from reviewed games and coach games, brought back after 1, 3, 7, 16 and 35 days (spaced repetition). Get one
+wrong and it starts over; fix it five times in a row and it's mastered. Switch between them with the tabs at
 the top of the panel; Train remembers the last one you used.
 
 ### Stats (your admin page)
@@ -115,6 +138,9 @@ pop-ups. Plus computer strength, think time, clock, engine depth, and all the lo
 | `config.js` | Themes, palettes, piece sets, defaults — the file to edit |
 | `js/app.js` | Starts everything; the Settings page; moving between pages |
 | `js/analysis.js` | Play & analyse: computer games, clock, review, mistake practice |
+| `js/bots.js` | The bots: how each picks a move, your bot rating, the ladder |
+| `js/online.js`, `js/net.js` | Play a friend: game, clocks, chat, rematch; the browser-to-browser connection |
+| `js/bank.js`, `js/review.js` | Mistake bank (spaced repetition), training log and streak; Train → Mistakes |
 | `js/puzzles.js`, `js/openings.js`, `js/endgames.js`, `js/coords.js` | The trainers |
 | `js/home.js`, `js/stats.js` | Home page; Stats (overview, strength report, games, data) |
 | `js/voice.js` | Voice and typed moves, reading moves aloud |
@@ -130,6 +156,20 @@ pop-ups. Plus computer strength, think time, clock, engine depth, and all the lo
 | `vendor/` | Stockfish 19 (lite WebAssembly), chess.js, piece sets |
 | `stamp.py` | Run `py stamp.py` before publishing a change: adds fingerprints so browsers never mix old and new files |
 | `serve.py`, `START.cmd` | Local web server with caching off, so edits show on refresh |
+
+## How to get much stronger with this
+
+There's no shortcut, but there is a method, and the app is built around it:
+
+1. **Every day, do the plan on Home.** Ten puzzles (tactics decide most games below master level), your due mistakes,
+   one real game, one drill. The streak is there to make it a habit.
+2. **Play longer games and study every one.** 10+5 or slower against a bot just above you, or a friend. The review
+   shows where it went wrong; your mistakes go to Train → Mistakes automatically.
+3. **Fix your own mistakes until they're gone.** That's what the Mistakes trainer is for — the same position comes back
+   until you get it right without thinking.
+4. **Climb the bot ladder.** Beat each bot more often than you lose before moving up.
+5. **Coach games and the Best-move challenge** for "why is that bad?" — play the bad move out and see what it costs.
+6. **Blindfold and voice** once you're comfortable: seeing the board in your head is how strong players calculate.
 
 ## Licences — read before putting this online
 

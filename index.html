@@ -5,14 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1f1d1a">
   <title>Chess Analyzer</title>
-  <link rel="stylesheet" href="styles.css?v=d7c58b99">
+  <link rel="stylesheet" href="styles.css?v=1f8d69aa">
   <!-- stamp:start (written by stamp.py — don't edit by hand) -->
-  <script type="importmap">{"imports": {"./config.js": "./config.js?v=a9f179ed", "./vendor/chess.js": "./vendor/chess.js?v=802443be", "./js/analysis.js": "./js/analysis.js?v=9e56f127", "./js/app.js": "./js/app.js?v=b997f348", "./js/board.js": "./js/board.js?v=2f5abc2b", "./js/coach.js": "./js/coach.js?v=a2611fcb", "./js/coords.js": "./js/coords.js?v=08e2c13e", "./js/editor.js": "./js/editor.js?v=8660f735", "./js/endgames.js": "./js/endgames.js?v=0d1ed9b7", "./js/engine.js": "./js/engine.js?v=2a89c864", "./js/home.js": "./js/home.js?v=fe205e53", "./js/judge.js": "./js/judge.js?v=0ff7ef8a", "./js/library.js": "./js/library.js?v=e3923676", "./js/openings.js": "./js/openings.js?v=d240a8e2", "./js/piece-classic.js": "./js/piece-classic.js?v=726fb62a", "./js/pieces.js": "./js/pieces.js?v=1ed80629", "./js/puzzles.js": "./js/puzzles.js?v=c9f063ba", "./js/report.js": "./js/report.js?v=9f521131", "./js/sound.js": "./js/sound.js?v=c890aa06", "./js/stats.js": "./js/stats.js?v=15e35e58", "./js/store.js": "./js/store.js?v=c73f29a5", "./js/tree.js": "./js/tree.js?v=9038de35", "./js/util.js": "./js/util.js?v=eea3e74a", "./js/voice.js": "./js/voice.js?v=5b4fc52d"}}</script>
+  <script type="importmap">{"imports": {"./config.js": "./config.js?v=b95929e3", "./vendor/chess.js": "./vendor/chess.js?v=802443be", "./js/analysis.js": "./js/analysis.js?v=4e7212e4", "./js/app.js": "./js/app.js?v=d34eb600", "./js/bank.js": "./js/bank.js?v=8c97c3d0", "./js/board.js": "./js/board.js?v=2f5abc2b", "./js/bots.js": "./js/bots.js?v=0fdda3e4", "./js/coach.js": "./js/coach.js?v=4f26d99e", "./js/coords.js": "./js/coords.js?v=7ac4ef6d", "./js/editor.js": "./js/editor.js?v=8660f735", "./js/endgames.js": "./js/endgames.js?v=0d1ed9b7", "./js/engine.js": "./js/engine.js?v=331e165c", "./js/home.js": "./js/home.js?v=5d4474c6", "./js/judge.js": "./js/judge.js?v=0ff7ef8a", "./js/library.js": "./js/library.js?v=9f9b107a", "./js/net.js": "./js/net.js?v=537b019e", "./js/online.js": "./js/online.js?v=fd2a051c", "./js/openings.js": "./js/openings.js?v=d240a8e2", "./js/piece-classic.js": "./js/piece-classic.js?v=726fb62a", "./js/pieces.js": "./js/pieces.js?v=1ed80629", "./js/puzzles.js": "./js/puzzles.js?v=c9f063ba", "./js/report.js": "./js/report.js?v=9f521131", "./js/review.js": "./js/review.js?v=344fcbee", "./js/sound.js": "./js/sound.js?v=c890aa06", "./js/stats.js": "./js/stats.js?v=66bdcd91", "./js/store.js": "./js/store.js?v=c73f29a5", "./js/tree.js": "./js/tree.js?v=9038de35", "./js/util.js": "./js/util.js?v=eea3e74a", "./js/voice.js": "./js/voice.js?v=5b4fc52d"}}</script>
   <!-- stamp:end -->
 </head>
 <body data-mode="home">
   <!-- ============================================================ NAVIGATION -->
   <header class="topbar">
+    <button class="icon-btn back-btn" id="app-back" title="Back" aria-label="Back" hidden><svg viewBox="0 0 24 24"><path d="M15.5 4.5 8 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <button class="brand" data-go="home" aria-label="Home">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v2h-1.5l1 4H16v2h-1.2l1.2 7H8l1.2-7H8V9h1.5l1-4H9z"/><rect x="6" y="19" width="12" height="2" rx="1"/></svg>
       <span>Chess Analyzer</span>
@@ -68,18 +69,88 @@
       </div>
     </section>
 
+    <!-- ============================================================ ONLINE: play a friend -->
+    <aside class="panel" data-panel="online" hidden>
+      <article class="card" data-ol="lobby joining">
+        <h3>Play a friend online</h3>
+        <p class="muted small">Make a game and send your friend the link, or type the code they sent you. Moves go straight from your browser to theirs.</p>
+        <label class="stack">Your name <input id="ol-name" maxlength="24" placeholder="Player" autocomplete="nickname"></label>
+      </article>
+      <article class="card" data-ol="lobby">
+        <h3>Start a game</h3>
+        <div class="two-col">
+          <label class="stack">You play <select id="ol-color"><option value="random">Random</option><option value="w">White</option><option value="b">Black</option></select></label>
+          <label class="stack">Clock <select id="ol-tc"><option value="3+2">3 + 2</option><option value="5+3" selected>5 + 3</option><option value="10+5">10 + 5</option><option value="15+10">15 + 10</option><option value="30+0">30 min</option><option value="none">No clock</option></select></label>
+        </div>
+        <button class="btn primary" id="ol-create">Create game &amp; get link</button>
+      </article>
+      <article class="card" data-ol="lobby">
+        <h3>Join a game</h3>
+        <form id="ol-join-form" class="row" autocomplete="off">
+          <input id="ol-join-code" placeholder="Game code, e.g. K7PX3M" maxlength="12" autocapitalize="characters" spellcheck="false">
+          <button class="btn primary">Join</button>
+        </form>
+      </article>
+      <p id="ol-msg" class="ol-msg" hidden></p>
+      <article class="card" data-ol="joining"><p class="status">Connecting to your friend…</p><p class="muted small">This takes a few seconds.</p></article>
+      <article class="card" data-ol="waiting">
+        <h3>Send this to your friend</h3>
+        <div class="ol-code" id="ol-code">––––––</div>
+        <div class="row"><input id="ol-link" readonly aria-label="Invite link"><button class="btn primary" id="ol-copy">Copy link</button><button class="btn" id="ol-share">Share…</button></div>
+        <p class="muted small" id="ol-wait-state">Waiting for your friend to open the link…</p>
+        <p class="muted small">Keep this page open. The game starts as soon as they join.</p>
+        <button class="btn" id="ol-cancel">Cancel</button>
+      </article>
+      <div data-ol="playing over" hidden>
+        <div class="card-head ol-head"><span id="ol-vs"></span><span class="muted small ol-conn" id="ol-conn"></span></div>
+        <div id="ol-status" class="status">Your move</div>
+        <div class="scenario-banner" id="ol-draw-offer" hidden><b id="ol-draw-name">Friend</b> offers a draw. <button class="btn small primary" id="ol-draw-yes">Accept</button> <button class="btn small" id="ol-draw-no">Decline</button></div>
+        <div class="row ol-actions" id="ol-play-actions"><button class="btn" id="ol-draw">Offer draw</button><button class="btn" id="ol-resign">Resign</button></div>
+        <div class="row ol-actions" id="ol-over-actions"><button class="btn primary" id="ol-rematch">Rematch</button><button class="btn" id="ol-analyse">Analyse this game</button><button class="btn" id="ol-leave2">New game</button></div>
+        <article class="card"><div class="card-head"><strong>Moves</strong></div><div id="ol-moves" class="moves"></div></article>
+        <article class="card ol-chat">
+          <div class="card-head"><strong>Chat</strong></div>
+          <div id="ol-chat-log" class="ol-chat-log"></div>
+          <div class="ol-quick" id="ol-quick"><button>Good luck!</button><button>Nice move!</button><button>Oops 😅</button><button>Good game 🤝</button></div>
+          <form id="ol-chat-form" autocomplete="off"><input id="ol-chat-in" maxlength="200" placeholder="Message" enterkeyhint="send"></form>
+        </article>
+        <button class="btn small" id="ol-leave">Leave game</button>
+      </div>
+    </aside>
+
+    <!-- ============================================================ BOTS -->
+    <section class="page" data-panel="bots" hidden>
+      <div class="page-head">
+        <h2>Play a bot</h2>
+        <p class="muted">From total beginner to full-strength Stockfish. Beat one, move up. Your bot rating goes up and down with every result.</p>
+        <div class="kpis bot-kpis"><div><b id="bot-my-rating">–</b><span>your bot rating</span></div><div><b id="bot-my-games">0</b><span>games</span></div><div><b id="bot-next">–</b><span>suggested next</span></div></div>
+      </div>
+      <div class="row">
+        <label class="stack">You play <select id="bot-color"><option value="random">Random</option><option value="w">White</option><option value="b">Black</option></select></label>
+        <label class="stack">Clock <select id="bot-tc"><option value="none">No clock</option><option value="3+2">3 + 2</option><option value="5+3">5 + 3</option><option value="10+5">10 + 5</option><option value="15+10">15 + 10</option><option value="30+0">30 min</option></select></label>
+      </div>
+      <div id="bot-grid" class="bot-grid"></div>
+    </section>
+
     <!-- ============================================================ HOME -->
     <section class="page" data-panel="home" hidden>
       <div class="hero">
         <h2>Ready to play?</h2>
         <p class="muted" id="home-sub">Play the computer, solve puzzles, or train a weak spot.</p>
       </div>
+      <article class="home-card plan-card">
+        <div class="card-head"><h3>Today's training</h3><span class="streak-badge" id="home-streak"></span></div>
+        <div id="home-plan" class="plan"></div>
+        <div class="plan-foot"><span class="muted small" id="home-plan-count"></span><span class="days" id="home-days" title="The last four weeks"></span></div>
+      </article>
       <div class="home-grid">
         <article class="home-card primary-card">
           <h3>Play the computer</h3>
           <p class="muted" id="home-play-sub">Pick a level and see a full review when you finish.</p>
           <div class="row">
             <button class="btn primary" id="home-quick">Quick game</button>
+            <button class="btn" data-go="bots">Choose a bot</button>
+            <button class="btn" data-go="online">Play a friend</button>
             <button class="btn" id="home-new">Choose settings…</button>
             <button class="btn" id="home-resume" hidden>Resume game</button>
           </div>
@@ -107,6 +178,7 @@
             <button class="link-card" data-go="openings"><b>Openings</b><span class="muted small">Learn your lines</span></button>
             <button class="link-card" data-go="endgames"><b>Endgames</b><span class="muted small">Win won positions</span></button>
             <button class="link-card" data-go="coords"><b>Coordinates</b><span class="muted small">Know the board</span></button>
+            <button class="link-card" data-go="mistakes"><b>Mistakes</b><span class="muted small">Fix your own errors</span></button>
             <button class="link-card" id="home-analyse"><b>Analysis board</b><span class="muted small">Import or explore</span></button>
           </div>
         </article>
@@ -129,6 +201,8 @@
             <button id="btn-export">Export or save…</button>
             <button id="btn-editor">Set up a position</button>
             <button id="btn-play-here">Play the computer from here</button>
+            <button data-go="bots">Play a bot (400 – 3200)</button>
+            <button data-go="online">Play a friend online</button>
             <button data-go="coach" data-tab="coach">Coach game (explains every move)</button>
             <button data-go="coach" data-tab="challenge">Best-move challenge</button>
           </div>
@@ -306,7 +380,7 @@
     </aside>
 
     <aside class="panel" data-panel="openings" hidden>
-      <div class="segmented" role="tablist"><button data-go="openings" class="on">Openings</button><button data-go="endgames">Endgames</button><button data-go="coords">Coordinates</button></div>
+      <div class="segmented" role="tablist"><button data-go="openings" class="on">Openings</button><button data-go="endgames">Endgames</button><button data-go="coords">Coordinates</button><button data-go="mistakes">Mistakes</button></div>
       <div id="op-status" class="status">Pick an opening to practise</div>
       <div class="card" id="op-drill-card" hidden>
         <div class="card-head"><strong id="op-title"></strong></div>
@@ -332,7 +406,7 @@
     </aside>
 
     <aside class="panel" data-panel="endgames" hidden>
-      <div class="segmented" role="tablist"><button data-go="openings">Openings</button><button data-go="endgames" class="on">Endgames</button><button data-go="coords">Coordinates</button></div>
+      <div class="segmented" role="tablist"><button data-go="openings">Openings</button><button data-go="endgames" class="on">Endgames</button><button data-go="coords">Coordinates</button><button data-go="mistakes">Mistakes</button></div>
       <div id="eg-status" class="status">Pick an endgame to practise</div>
       <div class="card" id="eg-controls" hidden>
         <div class="card-head"><strong id="eg-title"></strong></div>
@@ -351,21 +425,42 @@
     </aside>
 
     <aside class="panel" data-panel="coords" hidden>
-      <div class="segmented" role="tablist"><button data-go="openings">Openings</button><button data-go="endgames">Endgames</button><button data-go="coords" class="on">Coordinates</button></div>
-      <div id="co-status" class="status">Tap the square that's named. 30 seconds.</div>
+      <div class="segmented" role="tablist"><button data-go="openings">Openings</button><button data-go="endgames">Endgames</button><button data-go="coords" class="on">Coordinates</button><button data-go="mistakes">Mistakes</button></div>
+      <div id="cd-status" class="status">Tap the square that's named. 30 seconds.</div>
       <div class="card">
         <div class="stats-row">
-          <div class="stat"><span class="stat-num" id="co-score">0</span><span class="muted small">Score</span></div>
-          <div class="stat"><span class="stat-num" id="co-time">30</span><span class="muted small">Seconds</span></div>
-          <div class="stat"><span class="stat-num" id="co-best">0</span><span class="muted small">Best</span></div>
+          <div class="stat"><span class="stat-num" id="cd-score">0</span><span class="muted small">Score</span></div>
+          <div class="stat"><span class="stat-num" id="cd-time">30</span><span class="muted small">Seconds</span></div>
+          <div class="stat"><span class="stat-num" id="cd-best">0</span><span class="muted small">Best</span></div>
         </div>
         <div class="row">
           <label>Board from
-            <select id="co-side"><option value="w">White's side</option><option value="b">Black's side</option><option value="random">Random</option></select>
+            <select id="cd-side"><option value="w">White's side</option><option value="b">Black's side</option><option value="random">Random</option></select>
           </label>
-          <label><input type="checkbox" id="co-show"> Show labels</label>
+          <label><input type="checkbox" id="cd-show"> Show labels</label>
         </div>
-        <div class="row"><button id="co-start" class="btn primary wide">Start</button></div>
+        <div class="row"><button id="cd-start" class="btn primary wide">Start</button></div>
+      </div>
+    </aside>
+
+    <aside class="panel" data-panel="mistakes" hidden>
+      <div class="segmented" role="tablist"><button data-go="openings">Openings</button><button data-go="endgames">Endgames</button><button data-go="coords">Coordinates</button><button data-go="mistakes" class="on">Mistakes</button></div>
+      <div class="card">
+        <div class="kpis kpis-4"><div><b id="mb-due">0</b><span>due now</span></div><div><b id="mb-learning">0</b><span>learning</span></div><div><b id="mb-mastered">0</b><span>mastered</span></div><div><b id="mb-total">0</b><span>in your bank</span></div></div>
+        <p class="muted small">Every mistake and blunder you make in a reviewed game or a coach game lands here. Each comes back after 1, 3, 7, 16 and 35 days. Get it wrong and it starts over. Fix the same mistake five times in a row and it's mastered.</p>
+        <p class="muted small" id="mb-empty">Your bank is empty. Play a game against the computer, a bot or a friend and let it be reviewed, or play a coach game.</p>
+        <div class="row"><button class="btn primary" id="mb-start">Review</button><button class="btn" id="mb-practice">Practise 10 anyway</button></div>
+      </div>
+      <div id="mb-status" class="status">Find the better move.</div>
+      <div class="card" id="mb-session" hidden>
+        <p class="muted small" id="mb-card-info"></p>
+        <div class="row">
+          <button class="btn" id="mb-show">Show the answer</button>
+          <button class="btn primary" id="mb-next" hidden>Next</button>
+          <button class="btn small" id="mb-open">Open the game</button>
+          <button class="btn small" id="mb-delete">Remove</button>
+          <button class="btn small" id="mb-stop">Stop</button>
+        </div>
       </div>
     </aside>
 
@@ -594,6 +689,6 @@
       document.body.appendChild(d);
     }, true);
   </script>
-  <script type="module" src="js/app.js?v=b997f348"></script>
+  <script type="module" src="js/app.js?v=d34eb600"></script>
 </body>
 </html>

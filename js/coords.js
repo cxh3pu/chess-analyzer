@@ -29,14 +29,14 @@ export function createCoords(ctx) {
   }
 
   function startRun() {
-    side = $("#co-side").value === "random" ? (Math.random() < 0.5 ? "w" : "b") : $("#co-side").value;
+    side = $("#cd-side").value === "random" ? (Math.random() < 0.5 ? "w" : "b") : $("#cd-side").value;
     board.setOrientation(side);
     board.setPosition("8/8/8/8/8/8/8/8 w - - 0 1");
     applyCoordVisibility(true);
     running = true;
     score = 0;
     endAt = performance.now() + LENGTH * 1000;
-    $("#co-start").textContent = "Restart";
+    $("#cd-start").textContent = "Restart";
     newTarget();
     clearInterval(timer);
     timer = setInterval(tick, 100);
@@ -45,8 +45,8 @@ export function createCoords(ctx) {
 
   function tick() {
     const left = Math.max(0, (endAt - performance.now()) / 1000);
-    $("#co-time").textContent = Math.ceil(left);
-    $("#co-score").textContent = score;
+    $("#cd-time").textContent = Math.ceil(left);
+    $("#cd-score").textContent = score;
     if (left <= 0) finish();
   }
 
@@ -60,21 +60,21 @@ export function createCoords(ctx) {
       pr.coords.best[side] = Math.max(pr.coords.best[side], score);
     });
     play("end");
-    $("#co-status").textContent = `Time! You found ${score} squares${score >= p.coords.best[side] && score > 0 ? " — a new best!" : "."}`;
+    $("#cd-status").textContent = `Time! You found ${score} squares${score >= p.coords.best[side] && score > 0 ? " — a new best!" : "."}`;
     renderBest();
   }
 
   function applyCoordVisibility(training) {
     // While training, coordinates follow the "Show coordinates" box; afterwards, your normal setting
-    board.el.classList.toggle("show-coords", training ? $("#co-show").checked : ctx.settings.showCoords);
+    board.el.classList.toggle("show-coords", training ? $("#cd-show").checked : ctx.settings.showCoords);
   }
 
   function renderBest() {
     const best = getProgress().coords.best;
-    $("#co-best").textContent = Math.max(best.w, best.b);
+    $("#cd-best").textContent = Math.max(best.w, best.b);
   }
 
-  $("#co-start").onclick = startRun;
+  $("#cd-start").onclick = startRun;
 
   return {
     dests: () => [],
@@ -95,9 +95,9 @@ export function createCoords(ctx) {
     },
     enter() {
       renderBest();
-      board.setOrientation($("#co-side").value === "b" ? "b" : "w");
+      board.setOrientation($("#cd-side").value === "b" ? "b" : "w");
       board.setPosition("8/8/8/8/8/8/8/8 w - - 0 1");
-      $("#co-status").textContent = "Click the square that's named. 30 seconds.";
+      $("#cd-status").textContent = "Click the square that's named. 30 seconds.";
     },
     exit() {
       if (running) {
