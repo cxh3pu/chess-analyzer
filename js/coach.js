@@ -250,7 +250,8 @@ export function createCoach(ctx) {
     }
 
     // coach
-    const stop = BAD.includes(g.tag) && SEVERITY[g.tag] >= SEVERITY[pauseOn];
+    // "miss" pauses only when you let a chance go (or blunder); the others pause at that grade and worse
+    const stop = pauseOn === "miss" ? g.tag === "miss" || g.tag === "blunder" : BAD.includes(g.tag) && SEVERITY[g.tag] >= SEVERITY[pauseOn];
     verdict = { fen: before, uci, ...r };
     if (stop) {
       tries.push({ uci, san, tag: g.tag, expl, grade: g, after: r.after });
