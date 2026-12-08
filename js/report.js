@@ -7,7 +7,7 @@
 
 import { Chess } from "../vendor/chess.js";
 import { winPct, evalScore, uciToMove, uciToSan } from "./util.js";
-import { gradeMove, badTag } from "./judge.js";
+import { gradeMove, badTag, missOr } from "./judge.js";
 
 /**
  * Grades each move of a main line whose nodes already carry eval and best
@@ -31,9 +31,8 @@ export function classifyLine(line, isBook = () => false) {
     node.tag = badTag(node.drop) ?? (node.uci === node.parent.best && g.tag === "excellent" ? "best" : g.tag);
     // A miss: the opponent's last move was a mistake or blunder that left you clearly better,
     // and your move gave a real part of that back without being a blunder itself
-    const theirs = node.parent.move ? node.parent.tag : null;
     const yourChances = node.move.color === "w" ? before : 100 - before;
-    if ((node.tag === "inaccuracy" || node.tag === "mistake") && (theirs === "mistake" || theirs === "blunder") && yourChances >= 60) node.tag = "miss";
+    node.tag = missOr(node.tag, yourChances, node.parent.move ? node.parent.drop : 0);
   }
 }
 

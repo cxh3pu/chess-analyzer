@@ -64,6 +64,16 @@ let cuts = GRADING.atlas;
 export function setGrading(name) {
   cuts = GRADING[name] ?? GRADING.atlas;
 }
+/**
+ * A move that would be an inaccuracy or mistake is a miss when the opponent's last move
+ * handed you a chance: it cost them enough to be a mistake or blunder (theirDrop) and left
+ * you at 60% or better (yourChances, before your move). Blunders stay blunders.
+ */
+export function missOr(tag, yourChances, theirDrop) {
+  const gift = badTag(theirDrop ?? 0);
+  return (tag === "inaccuracy" || tag === "mistake") && (gift === "mistake" || gift === "blunder") && yourChances >= 60 ? "miss" : tag;
+}
+
 /** "inaccuracy", "mistake", "blunder", or null if the drop is small enough. */
 export function badTag(drop) {
   return drop >= cuts[2] ? "blunder" : drop >= cuts[1] ? "mistake" : drop >= cuts[0] ? "inaccuracy" : null;

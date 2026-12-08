@@ -12,7 +12,7 @@
 import { Chess } from "../vendor/chess.js";
 import { getProgress, updateProgress } from "./library.js";
 import { addMistakes } from "./bank.js";
-import { gradeMove, explainMove, GRADES, BAD, playLine, lineText, forYou, gradeMark, gradeIcon } from "./judge.js";
+import { gradeMove, explainMove, GRADES, BAD, playLine, lineText, forYou, gradeMark, gradeIcon, missOr } from "./judge.js";
 import { play, playMove } from "./sound.js";
 import {
   $, $$, turnOf, colorName, uciToMove, moveToUci, checkSquare, resolveMove, isPromoOpen, legalDests,
@@ -20,7 +20,7 @@ import {
 } from "./util.js";
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-const SEVERITY = { inaccuracy: 1, mistake: 2, blunder: 3 };
+const SEVERITY = { inaccuracy: 1, mistake: 2, miss: 2, blunder: 3 };
 
 export function createCoach(ctx) {
   const { board, engine } = ctx;
@@ -34,6 +34,7 @@ export function createCoach(ctx) {
   let startFen = START;
   let fen = START; // current game position
   let hist = []; // [{ fen, uci, san, tag, by: "you"|"them" }]
+  let lastWin = null; // your winning chances after your last move: the computer's reply is judged against it (for misses)
   let busy = false; // waiting on the engine
   let token = 0; // bumps to cancel async work
   let verdict = null; // { fen, uci, grade, expl, after }
@@ -104,7 +105,7 @@ export function createCoach(ctx) {
     if (tag === "brilliant") play("brilliant");
     else if (tag === "great") play("great");
     else if (tag === "blunder") play("blunder");
-    else if (tag === "mistake") play("bad");
+    else if (tag === "mistake" || tag === "miss") play("bad");
   }
 
   function gameOver(f) {
@@ -167,6 +168,7 @@ export function createCoach(ctx) {
     token++;
     cache.clear();
     hist = [];
+    lastWin = null;
     tries = [];
     verdict = null;
     fen = startFen;
@@ -200,6 +202,14 @@ export function createCoach(ctx) {
     busy = false;
     if (!r || !active) return;
     const { grade: g, expl } = r;
+    // the computer's last move handed you a chance and this lets it go: a miss
+    if (lastWin != null) {
+      const tag = missOr(g.tag, g.winBefore, g.winBefore - lastWin);
+      if (tag !== g.tag) {
+        g.tag = tag;
+        expl.why = `<b>A missed chance.</b> The computer's last move took you from ${Math.round(lastWin)}% to ${Math.round(g.winBefore)}% winning chances, and ${escapeHtml(san)} gives a lot of that back. ${expl.why}`;
+      }
+    }
     if (settings().showBadges) board.setBadge(uci.slice(2, 4), g.tag);
     badgeSound(g.tag);
     updateProgress((p) => {
@@ -209,7 +219,7 @@ export function createCoach(ctx) {
       if (g.tag === "brilliant") p.coach.brilliant++;
     });
     const bestUci = r.before?.[0]?.pv?.[0];
-    if ((g.tag === "mistake" || g.tag === "blunder") && bestUci && bestUci !== uci)
+    if ((g.tag === "mistake" || g.tag === "blunder" || g.tag === "miss") && bestUci && bestUci !== uci)
       addMistakes([{ fen: before, best: bestUci, played: uci, san, tag: g.tag, source: "coach" }]);
 
     if (sub === "challenge") {
@@ -222,6 +232,7 @@ export function createCoach(ctx) {
           if (streak > p.challenge.best) p.challenge.best = streak;
         });
         bump("#co-cur");
+        lastWin = g.winAfter;
         commit(uci, san, g.tag);
         verdict = { fen: before, uci, ...r };
         renderVerdict(true);
@@ -247,6 +258,7 @@ export function createCoach(ctx) {
       if (g.tag === "blunder") board.shake();
       return render();
     }
+    lastWin = g.winAfter;
     commit(uci, san, g.tag);
     renderVerdict(true);
     afterCommit();
@@ -319,6 +331,7 @@ export function createCoach(ctx) {
   function keepMove() {
     stopScenario();
     const v = verdict;
+    lastWin = v.grade.winAfter;
     commit(v.uci, v.expl.san, v.grade.tag);
     show(fen, { last: lastOf(null, v.uci) });
     if (settings().showBadges) board.setBadge(v.uci.slice(2, 4), v.grade.tag, { animate: false });
@@ -331,6 +344,7 @@ export function createCoach(ctx) {
     const best = v.before[0].pv[0];
     const san = playLine(v.fen, [best]).sans[0];
     const before = fen;
+    lastWin = v.grade.winBefore; // the best move keeps your chances
     commit(best, san, "best");
     show(fen, { last: lastOf(before, best), animate: true, badge: "best" });
     toast(`Played ${san} — the streak starts again from 0`);
