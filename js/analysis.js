@@ -961,7 +961,17 @@ export function createAnalysis(ctx) {
       return html;
     };
     el.innerHTML = walk(tree.root, true) || `<span class="muted">No moves yet — make a move on the board.</span>`;
-    el.querySelector(".current")?.scrollIntoView({ block: "nearest" });
+    keepInView(el, el.querySelector(".current"));
+  }
+
+  /** Scrolls only the move list to show the current move. scrollIntoView would also scroll
+   *  the page, and on phones (list below the board) that pushed the board up after every move. */
+  function keepInView(list, item) {
+    if (!item) return;
+    const r = item.getBoundingClientRect();
+    const box = list.getBoundingClientRect();
+    if (r.top < box.top) list.scrollTop += r.top - box.top;
+    else if (r.bottom > box.bottom) list.scrollTop += r.bottom - box.bottom;
   }
 
   function findNode(id, from = tree.root) {

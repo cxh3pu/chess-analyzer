@@ -707,3 +707,20 @@ button.link:hover { text-decoration: underline; }
 }
 #move-verdict:empty, #review-box .row:has(> #btn-mistakes[hidden]:only-child) { display: none; }
 @media (max-width: 900px) { body.in-lesson [data-panel="openings"] > .segmented, body.in-lesson #op-tabs { display: none; } }
+
+/* ---------- full screen: no top or bottom bar, the board as big as the screen allows ---------- */
+body.full .topbar, body.full .nav { display: none; }
+body.full { padding-bottom: 0; }
+body.full .board-area { top: 12px; }
+body.full .layout { padding-top: 12px; }
+body.full .board-wrap { width: min(calc(100vh - 110px), calc(100vw - 520px)); }
+body.full #btn-full { border-color: var(--accent); }
+@media (max-width: 900px) {
+  body.full .board-wrap { width: min(calc(100vw - 48px), 80vh); }
+  body.full:not([data-mode="analysis"]) .board-wrap { width: min(calc(100vw - 20px), 80vh); }
+}
+@media (max-width: 760px) {
+  body.full .layout { padding-top: max(6px, env(safe-area-inset-top)); }
+  body.full .board-wrap { width: min(calc(100vw - 32px), 80vh); }
+  body.full:not([data-mode="analysis"]) .board-wrap { width: min(calc(100vw - 12px), 80vh); }
+}

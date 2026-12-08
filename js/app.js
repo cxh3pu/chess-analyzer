@@ -175,6 +175,7 @@ ctx.switchMode = (name, args, { fromHistory = false, replace = false } = {}) => 
   document.body.dataset.mode = name;
   for (const p of $$("[data-panel]")) p.hidden = p.dataset.panel !== name;
   document.body.classList.toggle("no-board", NO_BOARD.includes(name));
+  if (NO_BOARD.includes(name)) setFull(false); // pages without a board need the menus
   ctx.refreshNav();
   $(".top-actions [data-go=settings]").classList.toggle("active", name === "settings");
   board.setArrows([]);
@@ -193,6 +194,29 @@ ctx.refreshNav = () => {
     else b.removeAttribute("aria-current");
   }
 };
+
+// Full screen: hides the top bar (and the bottom bar on phones) so the board is as big as it
+// can be. Where the browser allows it, the page goes properly full screen too. iPhones only
+// allow that for videos, so there it just hides the menus.
+const EXPAND_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z"/></svg>`;
+const SHRINK_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h2v6H4V8h4zM14 4h2v4h4v2h-6zM4 14h6v6H8v-4H4zM14 14h6v2h-4v4h-2z"/></svg>`;
+function setFull(on) {
+  if (document.body.classList.contains("full") === on) return;
+  document.body.classList.toggle("full", on);
+  const b = $("#btn-full");
+  b.innerHTML = `${on ? SHRINK_ICON : EXPAND_ICON}<span>${on ? "Exit full screen" : "Full screen"}</span>`;
+  b.setAttribute("aria-pressed", String(on));
+  b.setAttribute("aria-label", on ? "Exit full screen" : "Full screen");
+  b.title = on ? "Exit full screen (Esc)" : "Full screen: hide the menus so the board is as big as it can be";
+  const el = document.documentElement;
+  if (on && el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+  if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+$("#btn-full").onclick = () => setFull(!document.body.classList.contains("full"));
+// leaving the browser's full screen (Esc, a swipe) also brings the menus back
+document.addEventListener("fullscreenchange", () => {
+  if (!document.fullscreenElement) setFull(false);
+});
 
 // One flip button under the board for every page; F does the same
 $("#btn-flip").onclick = () => {
@@ -232,6 +256,7 @@ document.addEventListener("click", (e) => {
 
 document.addEventListener("keydown", (e) => {
   if (document.querySelector("dialog[open]") || e.target.matches("input, textarea, select")) return;
+  if (e.key === "Escape" && document.body.classList.contains("full")) return setFull(false);
   if (active?.onKey?.(e)) e.preventDefault();
   else if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !NO_BOARD.includes(activeName)) $("#btn-flip").click();
 });
