@@ -185,8 +185,8 @@ body[data-mode="analysis"] .flip-btn span { display: none; }
   .evalbar-label { font-size: 8px; }
   .board-wrap { width: min(calc(100vw - 32px), 70vh); }
   body:not([data-mode="analysis"]) .board-wrap { width: min(calc(100vw - 12px), 70vh); }
-  .board { --piece-boost: 1.1; }
-  .drag-ghost { --piece-boost: 1.1; }
+  .board { --piece-boost: 1.25; }
+  .drag-ghost { --piece-boost: 1.25; }
 }
 
 /* ---------- board ---------- */
@@ -210,8 +210,10 @@ body[data-mode="analysis"] .flip-btn span { display: none; }
 .sq.light .coord { color: var(--dark); }
 .sq.dark .coord { color: var(--light); }
 
-/* --piece-fill: the Piece size setting, enlarged a little on phones (see below), never past the square */
-.board, .drag-ghost { --piece-fill: min(1, var(--piece-size, .9) * var(--piece-boost, 1)); }
+/* --piece-fill: the Piece size setting, enlarged on phones (see below). The piece drawings carry
+   their own margin (a king is about 75% of its box), so on phones the box may go a little past the
+   square while the piece itself stays inside it */
+.board, .drag-ghost { --piece-fill: min(1.15, var(--piece-size, .9) * var(--piece-boost, 1)); }
 .piece { position: relative; z-index: 1; display: grid; place-items: center; pointer-events: none;
   width: calc(100% * var(--piece-fill, var(--piece-size, .9))); height: calc(100% * var(--piece-fill, var(--piece-size, .9))); }
 .piece svg, .piece img { width: 100%; height: 100%; display: block; }
@@ -262,8 +264,9 @@ body[data-mode="analysis"] .flip-btn span { display: none; }
 .panel > .card, .panel > article { margin: 0; }
 .panel-head { display: flex; gap: 8px; align-items: stretch; }
 .panel-head .status { flex: 1; }
-.status { font-weight: 600; font-size: 15px; padding: 12px 16px; border-radius: var(--r-lg); background: var(--panel); border: 1px solid var(--line); display: flex; align-items: center; gap: 10px; min-height: 48px; }
-.status .status-av { width: 32px; height: 32px; flex: none; border-radius: var(--r-sm); overflow: hidden; }
+/* a status line is ordinary text, so bold words and links stay in the sentence; a bot's face floats at the start */
+.status { font-weight: 600; font-size: 15px; line-height: 1.45; padding: 12px 16px; border-radius: var(--r-lg); background: var(--panel); border: 1px solid var(--line); display: flow-root; min-height: 48px; }
+.status .status-av { float: left; width: 32px; height: 32px; margin: -5px 10px 0 0; border-radius: var(--r-sm); overflow: hidden; }
 .status .status-av svg { width: 100%; height: 100%; display: block; }
 .title-av { display: flex; align-items: center; gap: 10px; }
 .title-av .status-av { width: 32px; height: 32px; flex: none; border-radius: var(--r-sm); overflow: hidden; }
