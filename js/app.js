@@ -2,6 +2,7 @@
 // pages (Home, Play, Analyse, Learn, Puzzles, Stats, Settings).
 
 import { THEMES, BOARDS, PALETTES, FONTS, PIECE_SETS, PIECE_COLORS, DEFAULTS, ENGINES, TURN_URL } from "../config.js";
+import { setGrading, GRADING } from "./judge.js";
 import { setRelaySource, testRelay } from "./net.js";
 import { Engine } from "./engine.js";
 import { Board } from "./board.js";
@@ -99,6 +100,14 @@ const board = new Board(boardEl, {
 });
 ctx.board = board;
 if (!ENGINES[ctx.settings.engine]) ctx.settings.engine = DEFAULTS.engine;
+if (!GRADING[ctx.settings.grading]) ctx.settings.grading = DEFAULTS.grading;
+setGrading(ctx.settings.grading);
+
+/** The line under Move grading in Settings. */
+function renderGradingNote() {
+  const [i, m, b] = GRADING[ctx.settings.grading];
+  $("#grading-note").textContent = `A move is an inaccuracy if it loses ${i}% of your winning chances, a mistake at ${m}% and a blunder at ${b}%. Saved games use the new grades when you open them. Accuracy doesn't change.`;
+}
 ctx.engine = new Engine(ENGINES.lite.file);
 if (ctx.settings.engine !== "lite") ctx.engine.switchTo(ENGINES[ctx.settings.engine].file, { canLimit: ENGINES[ctx.settings.engine].limits !== false });
 ctx.engine.onfail = () => {
@@ -511,6 +520,7 @@ function fillForm() {
   }
   $$("[data-out]", form).forEach((o) => (o.textContent = ctx.settings[o.dataset.out]));
   renderEngineNote();
+  renderGradingNote();
   renderGalleries();
   renderPickers();
 }
@@ -560,6 +570,10 @@ function setupSettings() {
   // that keep running in the background (e.g. a game in progress)
   form.addEventListener("change", (e) => {
     if (e.target.name === "engine") useEngine(ctx.settings.engine);
+    if (e.target.name === "grading") {
+      setGrading(ctx.settings.grading);
+      renderGradingNote();
+    }
     for (const m of Object.values(modes)) m.onSettingsChanged?.(e.target.name);
     if (e.target.type === "checkbox")
       toast(`${e.target.closest(".switch-row")?.firstElementChild?.textContent ?? "Setting"}: ${e.target.checked ? "on" : "off"}`);
@@ -579,6 +593,7 @@ function setupSettings() {
   $("#btn-reset-settings").onclick = () => {
     ctx.settings = { ...DEFAULTS, custom: {} };
     useEngine(DEFAULTS.engine);
+    setGrading(DEFAULTS.grading);
     ctx.saveSettings();
     applyLook();
     fillForm();

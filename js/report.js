@@ -7,7 +7,7 @@
 
 import { Chess } from "../vendor/chess.js";
 import { winPct, evalScore, uciToMove, uciToSan } from "./util.js";
-import { gradeMove } from "./judge.js";
+import { gradeMove, badTag } from "./judge.js";
 
 /**
  * Grades each move of a main line whose nodes already carry eval and best
@@ -27,9 +27,8 @@ export function classifyLine(line, isBook = () => false) {
       after: node.eval,
       book: i < 30 && isBook(node.fen),
     });
-    // keep the review's own thresholds for the report numbers
-    node.tag =
-      node.drop >= 30 ? "blunder" : node.drop >= 20 ? "mistake" : node.drop >= 10 ? "inaccuracy" : node.uci === node.parent.best && g.tag === "excellent" ? "best" : g.tag;
+    // the cut-offs come from Settings → Analysis → Move grading
+    node.tag = badTag(node.drop) ?? (node.uci === node.parent.best && g.tag === "excellent" ? "best" : g.tag);
   }
 }
 

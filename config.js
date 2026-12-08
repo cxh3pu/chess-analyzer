@@ -170,6 +170,7 @@ export const DEFAULTS = {
   depth: 18,                // how deep the engine thinks per position (10–30). Higher = stronger, slower.
   lines: 3,                 // how many best moves to show (1–5)
   reviewDepth: 14,          // depth used for "Review game" (lower = faster review)
+  grading: "atlas",         // "atlas" (flags moves that lose 10/20/30% winning chances) or "chesscom" (5/10/20)
 
   // Playing against the computer
   helpDuringPlay: false,    // false = engine hidden until the game ends; true = engine helps while you play

@@ -23,6 +23,21 @@ export const GRADES = {
   blunder: { sym: "??", label: "Blunder", color: "#e5534b", good: false },
 };
 export const BAD = ["inaccuracy", "mistake", "blunder"];
+
+/**
+ * How much winning chances a move must lose to be an inaccuracy, mistake or
+ * blunder. "atlas" flags only the moves that really cost you; "chesscom" uses
+ * lower cut-offs, close to what Chess.com shows (it isn't an exact match).
+ */
+export const GRADING = { atlas: [10, 20, 30], chesscom: [5, 10, 20] };
+let cuts = GRADING.atlas;
+export function setGrading(name) {
+  cuts = GRADING[name] ?? GRADING.atlas;
+}
+/** "inaccuracy", "mistake", "blunder", or null if the drop is small enough. */
+export function badTag(drop) {
+  return drop >= cuts[2] ? "blunder" : drop >= cuts[1] ? "mistake" : drop >= cuts[0] ? "inaccuracy" : null;
+}
 export const TOP = ["brilliant", "great", "best"];
 
 /** Material for `color` minus the other side, in pawns. */
@@ -112,11 +127,9 @@ export function gradeMove({ fen, uci, before, after, book = false }) {
     const second = before?.[1];
     const gap = second ? winBefore - moverWin(second, color) : 0;
     tag = gap >= 15 && winBefore < 97 && winBefore > 25 ? "great" : "best";
-  } else if (drop < 3) tag = "excellent";
-  else if (drop < 10) tag = "good";
-  else if (drop < 20) tag = "inaccuracy";
-  else if (drop < 30) tag = "mistake";
-  else tag = "blunder";
+  } else if (badTag(drop)) tag = badTag(drop);
+  else if (drop < 3) tag = "excellent";
+  else tag = "good";
   return { tag, drop, winBefore, winAfter, sacrifice, isBest };
 }
 
