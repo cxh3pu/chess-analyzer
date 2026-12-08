@@ -156,6 +156,13 @@ function remember(name, args, replace) {
   }
   $("#app-back").hidden = depth === 0;
 }
+// Full screen adds its own history step, so Android's back gesture leaves full screen
+// (and stays on the same page). Registered first so the page switch below doesn't run.
+window.addEventListener("popstate", (e) => {
+  if (!document.body.classList.contains("full")) return;
+  e.stopImmediatePropagation();
+  setFull(false, { fromHistory: true });
+});
 window.addEventListener("popstate", (e) => {
   const st = e.state;
   if (!st?.name || !modes[st.name]) return;
@@ -175,7 +182,7 @@ ctx.switchMode = (name, args, { fromHistory = false, replace = false } = {}) => 
   document.body.dataset.mode = name;
   for (const p of $$("[data-panel]")) p.hidden = p.dataset.panel !== name;
   document.body.classList.toggle("no-board", NO_BOARD.includes(name));
-  if (NO_BOARD.includes(name)) setFull(false); // pages without a board need the menus
+  if (NO_BOARD.includes(name)) setFull(false, { leavingPage: true }); // pages without a board need the menus
   ctx.refreshNav();
   $(".top-actions [data-go=settings]").classList.toggle("active", name === "settings");
   board.setArrows([]);
@@ -200,9 +207,12 @@ ctx.refreshNav = () => {
 // allow that for videos, so there it just hides the menus.
 const EXPAND_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z"/></svg>`;
 const SHRINK_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h2v6H4V8h4zM14 4h2v4h4v2h-6zM4 14h6v6H8v-4H4zM14 14h6v2h-4v4h-2z"/></svg>`;
-function setFull(on) {
+function setFull(on, { fromHistory = false, leavingPage = false } = {}) {
   if (document.body.classList.contains("full") === on) return;
   document.body.classList.toggle("full", on);
+  if (on) history.pushState({ ...history.state, full: true }, "", location.href);
+  else if (!fromHistory && !leavingPage && history.state?.full) history.back(); // drop the step full screen added
+  syncFullStatus();
   const b = $("#btn-full");
   b.innerHTML = `${on ? SHRINK_ICON : EXPAND_ICON}<span>${on ? "Exit full screen" : "Full screen"}</span>`;
   b.setAttribute("aria-pressed", String(on));
@@ -245,6 +255,19 @@ function enterBrowserFull() {
   }
 }
 $("#btn-full").onclick = () => setFull(!document.body.classList.contains("full"));
+$("#btn-full-exit").onclick = () => setFull(false);
+
+// In full screen on a phone the side panel is hidden, so its status line (whose move it is,
+// the result, the coach's word) is copied under the board.
+function syncFullStatus() {
+  const out = $("#full-status");
+  const src = document.body.classList.contains("full") ? $(`[data-panel="${activeName}"] .status`) : null;
+  const html = src && !src.hidden ? src.innerHTML.trim() : "";
+  if (out.innerHTML !== html) out.innerHTML = html;
+  out.hidden = !html;
+}
+const statusWatch = new MutationObserver(syncFullStatus);
+for (const s of $$("[data-panel] .status")) statusWatch.observe(s, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden"] });
 // leaving the browser's full screen (Esc, a swipe) also brings the menus back
 const onFullChange = () => {
   if (!fullElement()) setFull(false);

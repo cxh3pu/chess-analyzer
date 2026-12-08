@@ -727,3 +727,33 @@ body.full #btn-full { border-color: var(--accent); }
   body.full .board-wrap { width: min(calc(100vw - 20px), 80vh); }
   body.full:not([data-mode="analysis"]) .board-wrap { width: min(100vw, 80vh); }
 }
+
+/* ---------- full screen on a phone: only the game, filling the screen ---------- */
+.full-exit, .full-status { display: none; }
+@media (max-width: 900px) {
+  body.full .layout > :not(.board-area) { display: none; }
+  body.full .board-area {
+    position: fixed; inset: 0; z-index: 50; background: var(--page);
+    display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px;
+    /* room at the top for the exit button */
+    padding: calc(max(8px, env(safe-area-inset-top)) + 52px) 0 max(8px, env(safe-area-inset-bottom));
+    overflow: hidden; overscroll-behavior: none;
+  }
+  /* the board takes the full width; height keeps room for two clocks, the status and the buttons */
+  body.full .board-wrap { width: min(calc(100vw - 20px), calc(100dvh - 300px)); }
+  body.full:not([data-mode="analysis"]) .board-wrap { width: min(100vw, calc(100dvh - 300px)); }
+  body.full .clock { align-self: stretch; margin: 0 8px; }
+  body.full .full-status:not([hidden]) {
+    display: block; align-self: stretch; margin: 0 8px; padding: 8px 12px; min-height: 0;
+    font-size: 14px; max-height: 4.6em; overflow: hidden;
+  }
+  body.full .full-exit {
+    display: grid; place-items: center; position: absolute; z-index: 2;
+    top: max(8px, env(safe-area-inset-top)); right: 8px; width: 44px; height: 44px; padding: 0;
+    border-radius: 50%; border: 1px solid var(--line-strong); cursor: pointer;
+    background: color-mix(in srgb, var(--panel) 85%, transparent); color: var(--text);
+  }
+  body.full .full-exit svg { width: 22px; height: 22px; fill: currentColor; }
+  /* messages go at the top, clear of the board and the buttons */
+  body.full .toast { bottom: auto; top: calc(max(8px, env(safe-area-inset-top)) + 52px); width: max-content; max-width: calc(100vw - 32px); }
+}
