@@ -20,9 +20,11 @@ export const GRADES = {
   book: { sym: "≡", label: "Book move", color: "#a88865", good: true },
   inaccuracy: { sym: "?!", label: "Inaccuracy", color: "#e2b93b", good: false },
   mistake: { sym: "?", label: "Mistake", color: "#e88a2a", good: false },
+  miss: { sym: "✗", label: "Miss", color: "#e8607a", good: false },
   blunder: { sym: "??", label: "Blunder", color: "#e5534b", good: false },
 };
-export const BAD = ["inaccuracy", "mistake", "blunder"];
+// miss: your opponent's last move gave you a real chance and your move let it go (set in a review)
+export const BAD = ["inaccuracy", "mistake", "miss", "blunder"];
 
 // The white mark drawn on each grade's coloured disc (our own drawings, 20 x 20).
 const MARK_TEXT = (t, size = 11) =>
@@ -37,6 +39,7 @@ const MARKS = {
   inaccuracy: MARK_TEXT("?!", 10.5),
   mistake: MARK_TEXT("?", 12),
   blunder: MARK_TEXT("??", 10.5),
+  miss: `<path fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" d="M6.4 6.4l7.2 7.2M13.6 6.4l-7.2 7.2"/>`,
 };
 /** The white mark alone, for a disc that is already coloured (board badges, panel labels). */
 export function gradeMark(tag) {

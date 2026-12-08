@@ -29,6 +29,11 @@ export function classifyLine(line, isBook = () => false) {
     });
     // the cut-offs come from Settings → Analysis → Move grading
     node.tag = badTag(node.drop) ?? (node.uci === node.parent.best && g.tag === "excellent" ? "best" : g.tag);
+    // A miss: the opponent's last move was a mistake or blunder that left you clearly better,
+    // and your move gave a real part of that back without being a blunder itself
+    const theirs = node.parent.move ? node.parent.tag : null;
+    const yourChances = node.move.color === "w" ? before : 100 - before;
+    if ((node.tag === "inaccuracy" || node.tag === "mistake") && (theirs === "mistake" || theirs === "blunder") && yourChances >= 60) node.tag = "miss";
   }
 }
 
@@ -84,7 +89,7 @@ export function moveRecords(line, clocks = null) {
     const before = node.parent.eval;
     const after = node.eval;
     const cpl = Math.max(0, (clampCp(before) - clampCp(after)) * sign);
-    const err = node.tag === "mistake" || node.tag === "blunder";
+    const err = node.tag === "mistake" || node.tag === "blunder" || node.tag === "miss";
     out.push({
       ply,
       c: mover,
@@ -127,6 +132,7 @@ export function gameSummary(records, color) {
     brilliant: count("brilliant"),
     inaccuracies: count("inaccuracy"),
     mistakes: count("mistake"),
+    misses: count("miss"),
     blunders: count("blunder"),
     missedWin: mine.reduce((a, r) => a + r.missedWin, 0),
     missedMate: mine.reduce((a, r) => a + r.missedMate, 0),
@@ -136,7 +142,7 @@ export function gameSummary(records, color) {
     low: Math.min(...mine.map((r) => r.win)),
     // mistakes and blunders made with under 30 seconds left (games with clock times only)
     ...(mine.some((r) => r.t != null)
-      ? { timed: 1, timeErr: mine.filter((r) => r.t != null && r.t < 30 && (r.tag === "mistake" || r.tag === "blunder")).length }
+      ? { timed: 1, timeErr: mine.filter((r) => r.t != null && r.t < 30 && (r.tag === "mistake" || r.tag === "blunder" || r.tag === "miss")).length }
       : {}),
   };
 }

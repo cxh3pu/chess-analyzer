@@ -303,6 +303,7 @@ body[data-mode="analysis"] .flip-btn span { display: none; }
 .tag-inaccuracy { color: #e2b93b; }
 .tag-mistake { color: #e88a2a; }
 .tag-blunder { color: #e5534b; }
+.tag-miss { color: #e8607a; }
 .tag-best { color: #5fbf6a; }
 .comment { margin-top: 8px; font-family: inherit; font-size: 14px; }
 

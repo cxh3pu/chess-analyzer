@@ -44,7 +44,7 @@ export function createAnalysis(ctx) {
   let drill = null; // guided review state
   let gameClocks = null; // seconds left after each move, for imported games that had a clock
   let reviewFor = null; // which side the report and guided review look at; null = yours (or White on a free board)
-  const ERR_TAGS = ["blunder", "mistake", "inaccuracy"];
+  const ERR_TAGS = ["blunder", "miss", "mistake", "inaccuracy"];
   const GUIDED_FIRST = 3; // the guided review starts with your worst three
   let active = false;
   let premove = null; // { from, to } your move queued while the computer thinks
@@ -444,6 +444,7 @@ export function createAnalysis(ctx) {
       [`<span class="tag-best">Best moves</span>`, count(by.w, "best"), count(by.b, "best")],
       [`<span class="tag-inaccuracy">Inaccuracies ?!</span>`, count(by.w, "inaccuracy"), count(by.b, "inaccuracy")],
       [`<span class="tag-mistake">Mistakes ?</span>`, count(by.w, "mistake"), count(by.b, "mistake")],
+      [`<span class="tag-miss">Misses</span>`, count(by.w, "miss"), count(by.b, "miss")],
       [`<span class="tag-blunder">Blunders ??</span>`, count(by.w, "blunder"), count(by.b, "blunder")],
     ];
     $("#review-summary").innerHTML =
@@ -462,8 +463,8 @@ export function createAnalysis(ctx) {
     const ci = line.indexOf(current);
     const dots = line
       .map((node, i) =>
-        node.tag === "blunder" || node.tag === "mistake"
-          ? `<circle cx="${x(i)}" cy="${y(node)}" r="1.1" fill="${node.tag === "blunder" ? "#e5534b" : "#e88a2a"}"/>`
+        node.tag === "blunder" || node.tag === "mistake" || node.tag === "miss"
+          ? `<circle cx="${x(i)}" cy="${y(node)}" r="1.1" fill="${GRADES[node.tag].color}"/>`
           : "",
       )
       .join("");
@@ -481,6 +482,7 @@ export function createAnalysis(ctx) {
     const words = {
       brilliant: "brilliant", great: "a great move", best: "the best move", excellent: "excellent", good: "good",
       book: "a book move", inaccuracy: "an inaccuracy", mistake: "a mistake", blunder: "a blunder",
+      miss: "a miss: your opponent's last move gave you a chance, and this let it go",
     };
     const bestSan = uciToSan(n.parent.fen, n.parent.best);
     const g = GRADES[n.tag];
@@ -499,7 +501,7 @@ export function createAnalysis(ctx) {
     const list = tree
       .mainline()
       .slice(1)
-      .filter((n) => (n.tag === "mistake" || n.tag === "blunder") && n.parent.best && n.move.color === reportColor)
+      .filter((n) => (n.tag === "mistake" || n.tag === "blunder" || n.tag === "miss") && n.parent.best && n.move.color === reportColor)
       .map((n) => ({ fen: n.parent.fen, best: n.parent.best, played: n.uci, san: n.move.san, tag: n.tag, source: "game", gameId, date: tree.headers.Date }));
     const added = addMistakes(list);
     if (added) setTimeout(() => toast(`${added} mistake${added === 1 ? "" : "s"} added to Learn → Mistakes. They'll come back until you fix them.`, 4000), 1200);
@@ -806,7 +808,7 @@ export function createAnalysis(ctx) {
     const sideBtn = (c) => `<button data-side="${c}" class="${c === side ? "on" : ""}" aria-pressed="${c === side}">${colorName(c)}${isYou(c) ? " (you)" : ""}</button>`;
     const moments = line
       .slice(1)
-      .filter((n) => n.move.color === side && (n.tag === "blunder" || n.tag === "mistake"))
+      .filter((n) => n.move.color === side && (n.tag === "blunder" || n.tag === "mistake" || n.tag === "miss"))
       .sort((a, b) => (b.drop ?? 0) - (a.drop ?? 0))
       .slice(0, 3);
     el.innerHTML = `

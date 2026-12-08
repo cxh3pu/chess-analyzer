@@ -175,7 +175,7 @@ export async function reviewGame(engine, id, depth, onMove) {
   const added = addMistakes(
     line
       .slice(1)
-      .filter((n) => (n.tag === "mistake" || n.tag === "blunder") && n.parent.best && n.move.color === g.you)
+      .filter((n) => (n.tag === "mistake" || n.tag === "blunder" || n.tag === "miss") && n.parent.best && n.move.color === g.you)
       .map((n) => ({ fen: n.parent.fen, best: n.parent.best, played: n.uci, san: n.move.san, tag: n.tag, source: "game", gameId: id, date: g.date })),
   );
   return { added };
