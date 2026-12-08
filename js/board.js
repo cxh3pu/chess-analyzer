@@ -5,7 +5,7 @@
 // A left click anywhere clears your drawings.
 
 import { pieceHtml } from "./pieces.js";
-import { GRADES } from "./judge.js";
+import { GRADES, gradeMark } from "./judge.js";
 
 const FILES = "abcdefgh";
 
@@ -139,7 +139,7 @@ export class Board {
     const el = document.createElement("span");
     el.className = `mv-badge b-${tag}${animate ? " pop" : ""}`;
     el.style.cssText = `left:calc(${(x + 0.5) * 12.5}% - 5.4%);top:calc(${(y - 0.5) * 12.5}% + 0.4%);--c:${g.color}`;
-    el.textContent = g.sym;
+    el.innerHTML = gradeMark(tag);
     el.title = g.label;
     this.badgesEl.appendChild(el);
     if (!animate) return;

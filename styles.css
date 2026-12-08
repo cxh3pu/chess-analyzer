@@ -757,3 +757,11 @@ body.full #btn-full { border-color: var(--accent); }
   /* messages go at the top, clear of the board and the buttons */
   body.full .toast { bottom: auto; top: calc(max(8px, env(safe-area-inset-top)) + 52px); width: max-content; max-width: calc(100vw - 32px); }
 }
+
+/* ---------- move-grade icons: a coloured disc with a white mark ---------- */
+.mv-badge svg, .grade i svg { width: 100%; height: 100%; display: block; }
+.mv-badge { font-size: 0; }
+.mv-badge svg { width: 86%; height: 86%; }
+.grade i { overflow: hidden; }
+.g-icon { width: 15px; height: 15px; vertical-align: -2px; margin-left: 3px; flex: none; filter: drop-shadow(0 1px 1px rgb(0 0 0 / .3)); }
+@media (max-width: 760px) { .mv-badge { width: 6.6%; } }

@@ -12,7 +12,7 @@
 import { Chess } from "../vendor/chess.js";
 import { getProgress, updateProgress } from "./library.js";
 import { addMistakes } from "./bank.js";
-import { gradeMove, explainMove, GRADES, BAD, playLine, lineText, forYou } from "./judge.js";
+import { gradeMove, explainMove, GRADES, BAD, playLine, lineText, forYou, gradeMark, gradeIcon } from "./judge.js";
 import { play, playMove } from "./sound.js";
 import {
   $, $$, turnOf, colorName, uciToMove, moveToUci, checkSquare, resolveMove, isPromoOpen, legalDests,
@@ -485,7 +485,7 @@ export function createCoach(ctx) {
 
   function gradeHtml(tag) {
     const g = GRADES[tag];
-    return `<span class="grade" style="--c:${g.color}"><i>${g.sym}</i>${g.label}</span>`;
+    return `<span class="grade" style="--c:${g.color}"><i>${gradeMark(tag)}</i>${g.label}</span>`;
   }
 
   function renderVerdict(brief = false) {
@@ -585,7 +585,7 @@ export function createCoach(ctx) {
       if (t === "w") out.push(`<span class="num">${full}.</span>`);
       else if (i === 0) out.push(`<span class="num">${full}…</span>`);
       const g = h.tag && GRADES[h.tag];
-      out.push(`<span class="mv${h.by === "you" ? " mine" : ""}">${escapeHtml(h.san)}${g && h.by === "you" ? `<span class="nag" style="color:${g.color}">${g.sym.length <= 2 ? g.sym : ""}</span>` : ""}</span>`);
+      out.push(`<span class="mv${h.by === "you" ? " mine" : ""}">${escapeHtml(h.san)}${g && h.by === "you" ? gradeIcon(h.tag) : ""}</span>`);
       if (t === "b") full++;
       t = t === "w" ? "b" : "w";
     });

@@ -5,7 +5,7 @@ import { Chess, validateFen } from "../vendor/chess.js";
 import { GameTree } from "./tree.js";
 import { saveGame, getGame, updateProgress } from "./library.js";
 import { moveRecords, gameSummary, gameTakeaways, classifyLine, PHASES, PHASE_NAME, encodeEvals, applyEvals, turningPoints, errorReason } from "./report.js";
-import { gradeMove, GRADES, BAD } from "./judge.js";
+import { gradeMove, GRADES, BAD, gradeMark, gradeIcon } from "./judge.js";
 import { BOTS } from "../config.js";
 import { botMove, recordBotResult } from "./bots.js";
 import { addMistakes } from "./bank.js";
@@ -485,8 +485,8 @@ export function createAnalysis(ctx) {
     const bestSan = uciToSan(n.parent.fen, n.parent.best);
     const g = GRADES[n.tag];
     if (g?.good && (n.tag !== "excellent" && n.tag !== "good" || n.uci === n.parent.best))
-      return (el.innerHTML = `<span class="grade" style="--c:${g.color}"><i>${g.sym}</i>${n.move.san} is ${words[n.tag]}.</span>`);
-    const what = g ? `<span class="grade" style="--c:${g.color}"><i>${g.sym}</i>${n.move.san} is ${words[n.tag]}.</span>` : `${n.move.san} is fine.`;
+      return (el.innerHTML = `<span class="grade" style="--c:${g.color}"><i>${gradeMark(n.tag)}</i>${n.move.san} is ${words[n.tag]}.</span>`);
+    const what = g ? `<span class="grade" style="--c:${g.color}"><i>${gradeMark(n.tag)}</i>${n.move.san} is ${words[n.tag]}.</span>` : `${n.move.san} is fine.`;
     el.innerHTML = `${what} Best was <b>${bestSan}</b>. <button class="btn small" id="btn-try-best">Try it</button>`;
     $("#btn-try-best").onclick = () => goTo(tree.play(n.parent, uciToMove(n.parent.best)), true);
   }
@@ -936,12 +936,11 @@ export function createAnalysis(ctx) {
 
   function renderMoves() {
     const el = $("#moves");
-    const nag = { inaccuracy: "?!", mistake: "?", blunder: "??", brilliant: "!!", great: "!" };
     const mv = (node, force) => {
       const [, t, , , , full] = node.parent.fen.split(" ");
       const num = t === "w" ? `<span class="num">${full}.</span>` : force ? `<span class="num">${full}…</span>` : "";
       const cls = ["mv", node === current ? "current" : "", node.tag ? `tag-${node.tag}` : ""].join(" ");
-      const mark = nag[node.tag] ? `<span class="nag${node.tag === "brilliant" || node.tag === "great" ? " good" : ""}">${nag[node.tag]}</span>` : "";
+      const mark = node.tag ? gradeIcon(node.tag) : "";
       const note = node.comment ? `<span class="note" title="${escapeHtml(node.comment)}">✎</span>` : "";
       return `${num}<span class="${cls}" data-id="${node.id}">${node.move.san}${mark}${note}</span> `;
     };

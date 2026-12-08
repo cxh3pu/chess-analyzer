@@ -95,8 +95,13 @@ export function pickPromotion(color) {
       `<div class="choices">` +
       ["q", "r", "b", "n"].map((p) => `<button data-p="${p}">${pieceHtml(color, p)}</button>`).join("") +
       `</div>`;
+    // The tap that moved the pawn opens the picker on pointerdown, and its own click then lands
+    // on the backdrop. Only a press that starts on the picker counts, so that click can't cancel it.
+    let pressed = false;
+    el.onpointerdown = () => (pressed = true);
     el.onclick = (e) => {
       const b = e.target.closest("button");
+      if (!pressed) return;
       el.hidden = true;
       promoOpen = false;
       resolve(b ? b.dataset.p : null);

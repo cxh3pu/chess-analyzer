@@ -24,6 +24,33 @@ export const GRADES = {
 };
 export const BAD = ["inaccuracy", "mistake", "blunder"];
 
+// The white mark drawn on each grade's coloured disc (our own drawings, 20 x 20).
+const MARK_TEXT = (t, size = 11) =>
+  `<text x="10" y="${10 + size * 0.36}" text-anchor="middle" font-size="${size}" font-weight="800" font-family="Roboto, Arial, sans-serif" letter-spacing="-.6" fill="#fff">${t}</text>`;
+const MARKS = {
+  brilliant: MARK_TEXT("!!"),
+  great: MARK_TEXT("!", 12),
+  best: `<path fill="#fff" d="M10 3.4l2 4.3 4.7.5-3.5 3.2 1 4.6L10 13.6l-4.2 2.4 1-4.6-3.5-3.2 4.7-.5z"/>`,
+  excellent: `<path fill="#fff" d="M4.6 9.2h2.6v6.6H4.6zM8.4 15.8V9.4l2.7-4.5c.3-.5 1-.7 1.5-.3.4.3.6.9.4 1.4l-.9 2.6h3c.9 0 1.6.8 1.4 1.7l-1 4.3c-.2.7-.8 1.2-1.5 1.2z"/>`,
+  good: `<path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M5.6 10.4l3 3 5.8-6.4"/>`,
+  book: `<path fill="#fff" d="M10 6.4C8.6 5.4 6.6 5 4.4 5.2v9.2c2.2-.2 4.2.2 5.6 1.2 1.4-1 3.4-1.4 5.6-1.2V5.2c-2.2-.2-4.2.2-5.6 1.2z"/><path stroke="currentColor" stroke-width=".9" d="M10 6.6v8.6"/>`,
+  inaccuracy: MARK_TEXT("?!", 10.5),
+  mistake: MARK_TEXT("?", 12),
+  blunder: MARK_TEXT("??", 10.5),
+};
+/** The white mark alone, for a disc that is already coloured (board badges, panel labels). */
+export function gradeMark(tag) {
+  const g = GRADES[tag];
+  return g ? `<svg viewBox="0 0 20 20" aria-hidden="true" style="color:${g.color}">${MARKS[tag] ?? ""}</svg>` : "";
+}
+/** A small coloured icon with its mark, for move lists. */
+export function gradeIcon(tag) {
+  const g = GRADES[tag];
+  return g
+    ? `<svg class="g-icon" viewBox="0 0 20 20" role="img" aria-label="${g.label}" style="color:${g.color}"><title>${g.label}</title><circle cx="10" cy="10" r="10" fill="${g.color}"/>${MARKS[tag] ?? ""}</svg>`
+    : "";
+}
+
 /**
  * How much winning chances a move must lose to be an inaccuracy, mistake or
  * blunder. "atlas" flags only the moves that really cost you; "chesscom" uses
