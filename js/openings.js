@@ -1,8 +1,9 @@
-// Opening trainer: pick a named opening (3,800+, from the Lichess opening
-// list, public domain), and play your side of it from memory.
+// Openings: courses that teach a few openings move by move (courses.js), and
+// a drill for any of 3,800+ named lines (Lichess opening list, public domain).
 
 import { Chess } from "../vendor/chess.js";
 import { getProgress, updateProgress } from "./library.js";
+import { createCourses } from "./courses.js";
 import { play, playMove } from "./sound.js";
 import { $, uciToMove, moveToUci, checkSquare, resolveMove, isPromoOpen, legalDests, loadOpenings, escapeHtml, toast } from "./util.js";
 
@@ -19,6 +20,57 @@ export function createOpenings(ctx) {
   let wrongHere = 0;
   let busy = false;
   let active = false;
+  let tab = "courses"; // courses | lines
+
+  const courses = createCourses(ctx, {
+    root: "#cs-root",
+    onLines(family, side) {
+      $("#op-search").value = family;
+      $("#op-side").value = side;
+      setTab("lines");
+    },
+  });
+
+  function showTab() {
+    for (const b of document.querySelectorAll("#op-tabs [data-op]")) {
+      b.classList.toggle("on", b.dataset.op === tab);
+      b.setAttribute("aria-selected", String(b.dataset.op === tab));
+    }
+    for (const v of document.querySelectorAll("[data-opview]")) v.hidden = v.dataset.opview !== tab;
+  }
+
+  function setTab(t) {
+    if (t === tab) return;
+    if (tab === "courses") courses.exit();
+    else linesExit();
+    tab = t;
+    showTab();
+    if (tab === "courses") courses.enter();
+    else linesEnter();
+  }
+
+  async function linesEnter() {
+    await renderList();
+    board.setArrows([]);
+    if (opening) {
+      board.setOrientation(side);
+      board.setPosition(chess.fen(), { lastMove: lastMove(), check: checkSquare(chess) });
+      if (step < opening.uci.length) advance();
+    } else {
+      board.setOrientation($("#op-side").value);
+      board.setPosition(new Chess().fen());
+    }
+  }
+
+  function linesExit() {
+    busy = false;
+    board.setMarks({});
+  }
+
+  document.querySelector("#op-tabs").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-op]");
+    if (b) setTab(b.dataset.op);
+  });
 
   async function renderList() {
     list = await loadOpenings();
@@ -70,7 +122,7 @@ export function createOpenings(ctx) {
     if (chess.turn() !== side) {
       busy = true;
       setTimeout(() => {
-        if (!active || !opening) return;
+        if (!active || !opening || tab !== "lines") return;
         const m = chess.move(uciToMove(opening.uci[step++]));
         board.setPosition(chess.fen(), { lastMove: m, check: checkSquare(chess), animate: true });
         playMove(m, chess.inCheck());
@@ -183,26 +235,29 @@ export function createOpenings(ctx) {
 
   return {
     dests(sq) {
+      if (tab === "courses") return courses.dests(sq);
       if (!opening || busy || isPromoOpen() || step >= opening.uci.length || chess.turn() !== side) return [];
       return legalDests(chess.fen(), sq);
     },
-    onMove,
-    async enter() {
+    onMove(from, to) {
+      return tab === "courses" ? courses.onMove(from, to) : onMove(from, to);
+    },
+    async enter(args = {}) {
       active = true;
-      await renderList();
-      if (opening) {
-        board.setOrientation(side);
-        board.setPosition(chess.fen(), { lastMove: lastMove(), check: checkSquare(chess) });
-        if (step < opening.uci.length) advance();
-      } else {
-        board.setOrientation($("#op-side").value);
-        board.setPosition(new Chess().fen());
+      if (args.tab === "courses" || args.tab === "lines") tab = args.tab;
+      if (args.course) tab = "courses";
+      showTab();
+      if (tab === "courses") {
+        courses.enter();
+        if (args.course) courses.open(args.course);
+        return;
       }
+      await linesEnter();
     },
     exit() {
       active = false;
-      busy = false;
-      board.setMarks({});
+      courses.exit();
+      linesExit();
     },
   };
 }

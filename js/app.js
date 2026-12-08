@@ -1,5 +1,5 @@
 // Starts the app: settings and looks, the shared board and engine, and the
-// pages (Home, Play, Puzzles, Train, Stats, Settings).
+// pages (Home, Play, Analyse, Learn, Puzzles, Stats, Settings).
 
 import { THEMES, BOARDS, PALETTES, FONTS, PIECE_SETS, PIECE_COLORS, DEFAULTS, ENGINES, TURN_URL } from "../config.js";
 import { setRelaySource, testRelay } from "./net.js";
@@ -23,6 +23,7 @@ import { createBots } from "./bots.js";
 import { createOnline } from "./online.js";
 import { createReview } from "./review.js";
 import { createRival } from "./rival.js";
+import { createHubs } from "./hubs.js";
 
 // Every colour you can fine-tune, grouped by where it comes from
 const COLOR_GROUPS = {
@@ -129,9 +130,9 @@ setRelaySource(() => ctx.settings.turnUrl || TURN_URL);
 
 const modes = {};
 let activeName = null;
-const TRAIN = ["openings", "endgames", "coords", "mistakes"];
 // which top-bar button lights up for each page
-const NAV_OF = { editor: "analysis", coach: "analysis", bots: "analysis", online: "analysis", rival: "analysis", openings: "train", endgames: "train", coords: "train", mistakes: "train" };
+const NAV_OF = { editor: "analysis", coach: "play", bots: "play", online: "play", rival: "play", openings: "learn", endgames: "learn", coords: "learn", mistakes: "learn" };
+const NO_BOARD = ["home", "stats", "settings", "bots", "play", "learn"];
 
 // Every page change is a browser-history step, so the phone's back button,
 // the browser's back button and the ← in the top bar all go back to where you were.
@@ -156,23 +157,38 @@ window.addEventListener("popstate", (e) => {
 $("#app-back").onclick = () => history.back();
 
 ctx.switchMode = (name, args, { fromHistory = false, replace = false } = {}) => {
-  if (name === "train") name = load("lastTrain", "openings");
+  if (name === "train") name = "learn"; // old links
   if (!modes[name]) return;
-  if (TRAIN.includes(name)) save("lastTrain", name);
   modes.stats?.onPageChange(name);
   active?.exit();
   activeName = name;
   active = modes[name];
   document.body.dataset.mode = name;
   for (const p of $$("[data-panel]")) p.hidden = p.dataset.panel !== name;
-  const navName = NAV_OF[name] ?? name;
-  for (const b of $$("#nav [data-go]")) b.classList.toggle("active", b.dataset.go === navName);
+  document.body.classList.toggle("no-board", NO_BOARD.includes(name));
+  ctx.refreshNav();
   $(".top-actions [data-go=settings]").classList.toggle("active", name === "settings");
   board.setArrows([]);
   board.setMarks?.({});
   active.enter(args ?? {});
   window.scrollTo({ top: 0 });
   if (!fromHistory) remember(name, args, replace);
+};
+
+/** Lights the top-bar button for the page (the analysis page says Play while you're in a game). */
+ctx.refreshNav = () => {
+  const navName = active?.navName?.() ?? NAV_OF[activeName] ?? activeName;
+  for (const b of $$("#nav [data-go]")) {
+    b.classList.toggle("active", b.dataset.go === navName);
+    if (b.dataset.go === navName) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  }
+};
+
+// One flip button under the board for every page; F does the same
+$("#btn-flip").onclick = () => {
+  board.flip();
+  active?.onFlip?.();
 };
 
 // Pages without a board
@@ -193,6 +209,7 @@ modes.home = createHome(ctx, modes.analysis);
 ctx.currentFen = () => modes.analysis.currentFen();
 modes.stats = createStats(ctx);
 modes.settings = page(() => fillForm());
+Object.assign(modes, createHubs(ctx, modes.analysis));
 
 // Any element with data-go="page" (and optional data-tab) moves there
 document.addEventListener("click", (e) => {
@@ -207,6 +224,7 @@ document.addEventListener("click", (e) => {
 document.addEventListener("keydown", (e) => {
   if (document.querySelector("dialog[open]") || e.target.matches("input, textarea, select")) return;
   if (active?.onKey?.(e)) e.preventDefault();
+  else if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !NO_BOARD.includes(activeName)) $("#btn-flip").click();
 });
 
 // Sound on/off in the top bar

@@ -19,8 +19,11 @@ analysis and reviews. Online games still need one. Updates arrive by themselves 
 
 ## What's in it
 
-The top bar (a bottom bar on phones) has five places: **Home**, **Play**, **Puzzles**, **Train** and **Stats**,
-plus a sound on/off button and **Settings** (the gear). The **‹** at the top left goes back to wherever you were —
+The top bar (a bottom bar on phones) has six places: **Home**, **Play** (every way to play: quick game, bots, your
+Rival, a friend, coach game, best-move challenge, blindfold), **Analyse** (the analysis board), **Learn** (opening
+courses, any opening line, your mistakes, endgames, coordinates), **Puzzles** and **Stats**, plus a sound on/off button
+and **Settings** (the gear). Every page starts with a breadcrumb (for example *Learn › Openings*) that takes you back
+up a level. The **‹** at the top left goes back to wherever you were —
 so do the browser's back button and the phone's back gesture. Every page and tab is its own step, so you can always
 go back and forward.
 
@@ -65,14 +68,17 @@ a relay. Set one up once with a free Cloudflare account — see [`turn-worker/RE
 ### Play & analyse
 | You want to… | Do this |
 |---|---|
-| Play the computer | **Quick game**, or **⋯ → New game** for strength 0–20, colour and a clock |
+| Play the computer | **Play → Quick game**, or **Play → Custom game** for strength 0–20, colour, a clock and a start position |
 | Get a report on your game | It's automatic: when a game against the computer ends it's reviewed and a **Game report** shows accuracy, a "played like" rating estimate, accuracy per phase (opening / middlegame / endgame), what went well, what didn't, and the key moments to look at |
 | Premove | While the computer thinks, move your piece anyway — it's highlighted blue and played the moment it's your turn (if still legal). Tap an empty square to cancel |
 | Get help while playing | Settings → *Engine help during play*. Off = engine hidden until the game ends; **Hint** still shows one move (it's counted) |
 | Guided review | After a review, **Guided review** takes you through your worst moves first (blunders, then mistakes, then inaccuracies). You try to find the better move, then see the best move, the line that follows and what went wrong with yours. It starts with your three worst; keep going for the rest |
+| Review the other side | **Report for: White / Black** at the top of the game report switches the report, "where it went wrong" and the guided review to either side. At the end of a guided review, **Now review …'s moves** does the other side |
+| See the board from Black's side | **Flip board** under the board (or F) works on every page. On the analysis board, **View from: White / Black** does the same |
+| Play on from any position | **Play the computer from here: as White / as Black** on the analysis board. Pick the side not to move and the computer moves first |
 | Try a different move | Click any move, play another on the board; it's kept as a side line |
 | Follow the engine's idea | Click an engine line to play its first move, **+ line** adds the whole line, or **Play best move** |
-| Play on, set up, import, export | The **⋯** menu: Play from here, Set up position, Import PGN/FEN, Export |
+| Set up, import, export | The **Menu** above the panel: new game, empty board, set up a position, paste a PGN or FEN, your games, export |
 | Make notes / draw | Type under the moves (notes go into the PGN); right-click to circle, right-drag for arrows |
 
 Keys: ← → step through moves, Home / End jump to start / end, F flips the board.
@@ -119,12 +125,19 @@ with each result. Pick a theme (48) and easier or harder puzzles.
   your rating.
 - Hint, Show solution, Retry, and Analyse any puzzle position.
 
-### Train
-**Openings** (3,865 named lines; star yours and drill them from memory), **Endgames** (12 classic positions vs
+### Learn
+**Openings** has two tabs. **Courses** teaches eight openings properly: the Italian Game, London System, Queen's
+Gambit and Ruy Lopez for White; the Caro-Kann and Sicilian Najdorf against 1.e4; the Queen's Gambit Declined and King's
+Indian against 1.d4. Each course has the main ideas, what to avoid, three or four lines and its traps. **Learn** steps
+through a line with the reason for every move (an arrow shows the next one); **Practise** has you play your side from
+memory, with a clue after a wrong move and the piece highlighted after two. A clean run brings the line back in 1, 3,
+7, 14 and 30 days. *Where to start* reads your saved games and points at the openings you play most and score worst
+in. The analysis board shows a **Learn the …** link when a game's opening has a course. **Practise any line** drills
+any of 3,865 named lines (star yours). **Endgames** (12 classic positions vs
 full-strength Stockfish), **Coordinates** (30-second square-naming drill) and **Mistakes** — your own mistakes and
 blunders from reviewed games and coach games, brought back after 1, 3, 7, 16 and 35 days (spaced repetition). Get one
 wrong and it starts over; fix it five times in a row and it's mastered. Switch between them with the tabs at
-the top of the panel; Train remembers the last one you used.
+the top of the panel.
 
 ### Stats (your admin page)
 - **Overview** — puzzle rating (with change over the last week), estimated strength, average accuracy (and whether
@@ -138,7 +151,7 @@ the top of the panel; Train remembers the last one you used.
   review of that game (the engine's verdicts are kept with the game, so it opens straight away); **Open** shows it on the
   board. Games you've been through say "guided review done".
   **Import your online games** brings in your last 10 to 100 games from Lichess or Chess.com by username and reviews
-  them, so the strength report, your Rival and Train → Mistakes learn from how you really play. Your username goes
+  them, so the strength report, your Rival and Learn → Mistakes learn from how you really play. Your username goes
   to the site you pick (Lichess is run from France, Chess.com from the USA), the same as visiting it. Switch on
   **Import my new games automatically** and it checks for new games when the app opens and every 30 minutes while
   it's open, then reviews them while you're on Home, Stats or Settings (it pauses while you play or analyse).
@@ -183,7 +196,9 @@ pop-ups. Plus computer strength, think time, clock, engine depth, and all the lo
 | `js/online.js`, `js/net.js` | Play a friend: game, clocks, chat, rematch; the browser-to-browser connection |
 | `js/rival.js` | Your Rival: strength test, adaptive strength, how it picks uncomfortable moves |
 | `turn-worker/` | Optional Cloudflare Worker that hands out relay (TURN) credentials for online play |
-| `js/bank.js`, `js/review.js` | Mistake bank (spaced repetition), training log and streak; Train → Mistakes |
+| `js/bank.js`, `js/review.js` | Mistake bank (spaced repetition), training log and streak; Learn → Mistakes |
+| `js/courses-data.js`, `js/courses.js` | Opening courses: the content (every move explained) and the Learn / Practise player |
+| `js/hubs.js` | The Play and Learn pages |
 | `js/puzzles.js`, `js/openings.js`, `js/endgames.js`, `js/coords.js` | The trainers |
 | `js/home.js`, `js/stats.js` | Home page; Stats (overview, strength report, games, data) |
 | `js/voice.js` | Voice and typed moves, reading moves aloud |
@@ -207,7 +222,7 @@ There's no shortcut, but there is a method, and the app is built around it:
 1. **Every day, do the plan on Home.** Ten puzzles (tactics decide most games below master level), your due mistakes,
    one real game, one drill. The streak is there to make it a habit.
 2. **Play longer games and study every one.** 10+5 or slower against a bot just above you, or a friend. The review
-   shows where it went wrong; your mistakes go to Train → Mistakes automatically.
+   shows where it went wrong; your mistakes go to Learn → Mistakes automatically.
 3. **Fix your own mistakes until they're gone.** That's what the Mistakes trainer is for — the same position comes back
    until you get it right without thinking.
 4. **Play your Rival.** It stays just above you and goes after your weak spots; when it starts losing to you, it

@@ -227,7 +227,8 @@ export function createOnline(ctx) {
       const s = Math.ceil(ms / 1000);
       return ms < 10000 ? (ms / 1000).toFixed(1) : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
     };
-    for (const [el, c] of [[top, oppColor()], [bottom, myColor]]) {
+    const low = board.orientation; // the clock nearest each side of the board
+    for (const [el, c] of [[top, low === "w" ? "b" : "w"], [bottom, low]]) {
       el.textContent = `${c === myColor ? "You" : oppName} · ${fmt(clock[c])}`;
       el.classList.toggle("running", clock.running === c);
       el.classList.toggle("low", clock[c] < 20000);
@@ -645,6 +646,7 @@ export function createOnline(ctx) {
   return {
     dests,
     onMove,
+    onFlip: () => renderClocks(),
     enter(args = {}) {
       active = true;
       if (!netSupported) {

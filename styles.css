@@ -137,7 +137,10 @@ label.stack > span { color: var(--muted); }
 
 /* drop-down menu */
 .menu { position: relative; }
-.menu summary { list-style: none; font-size: 20px; line-height: 1; padding: 6px 12px; height: 100%; display: grid; place-items: center; border-radius: var(--r-lg); }
+.menu summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.menu summary::after { content: ""; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); opacity: .7; }
+.menu-label { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 10px 12px 2px; }
+.menu-label:first-child { padding-top: 4px; }
 .menu summary::-webkit-details-marker { display: none; }
 .menu-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 25; min-width: 240px; display: flex; flex-direction: column;
   background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--r-lg); padding: 6px;
@@ -151,8 +154,8 @@ label.stack > span { color: var(--muted); }
   display: grid; grid-template-columns: minmax(0, auto) minmax(300px, 420px);
   gap: 24px; padding: 24px; justify-content: center; align-items: start;
 }
-body[data-mode="home"] .layout, body[data-mode="stats"] .layout, body[data-mode="settings"] .layout, body[data-mode="bots"] .layout { display: block; max-width: 1180px; margin: 0 auto; }
-body[data-mode="home"] .board-area, body[data-mode="stats"] .board-area, body[data-mode="settings"] .board-area, body[data-mode="bots"] .board-area { display: none; }
+body.no-board .layout { display: block; max-width: 1180px; margin: 0 auto; }
+body.no-board .board-area { display: none; }
 .page { display: flex; flex-direction: column; gap: var(--gap); }
 .page-head { display: flex; flex-direction: column; gap: 4px; padding: 4px 2px 0; }
 .page-head p { margin: 0; max-width: 72ch; }
@@ -162,7 +165,10 @@ body[data-mode="home"] .board-area, body[data-mode="stats"] .board-area, body[da
 .board-row { display: flex; gap: 8px; }
 .board-wrap { position: relative; width: min(calc(100vh - 190px), calc(100vw - 520px)); min-width: 280px; }
 .controls { display: flex; gap: 6px; }
-body:not([data-mode="analysis"]) .evalbar, body:not([data-mode="analysis"]) #nav-controls { display: none; }
+body:not([data-mode="analysis"]) .evalbar, body:not([data-mode="analysis"]) #nav-controls .nav-only { display: none; }
+.flip-btn { display: inline-flex; align-items: center; gap: 6px; }
+.flip-btn svg { width: 18px; height: 18px; fill: currentColor; display: block; }
+body[data-mode="analysis"] .flip-btn span { display: none; }
 
 @media (max-width: 900px) {
   .layout { grid-template-columns: minmax(0, 1fr); padding: 10px; gap: 12px; }
@@ -614,3 +620,73 @@ legend { padding: 0 4px; font-weight: 600; }
 
 /* playback buttons draw their own icons */
 #nav-controls .btn.icon svg { width: 18px; height: 18px; fill: currentColor; display: block; }
+
+/* ---------- where you are: breadcrumb above each page ---------- */
+.crumb { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); min-height: 28px; flex-wrap: wrap; }
+.crumb button { font: inherit; color: var(--accent); background: none; border: 0; padding: 2px 0; cursor: pointer; }
+.crumb button:hover { text-decoration: underline; }
+.crumb b { color: var(--text); font-weight: 600; }
+.crumb-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.page-head .crumb { margin-bottom: 2px; }
+
+/* ---------- small segmented control and plain tabs ---------- */
+.segmented.small { padding: 3px; display: inline-flex; }
+.segmented.small button { font-size: 13px; padding: 5px 12px; flex: none; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.tabs button { font: inherit; font-size: 14px; font-weight: 500; color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 12px; margin-bottom: -1px; cursor: pointer; }
+.tabs button:hover { color: var(--text); }
+.tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
+
+/* ---------- analysis: board tools, report side switch ---------- */
+.board-tools { display: flex; flex-direction: column; gap: 10px; }
+.board-tools p { margin: 0; }
+.bt-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.bt-label { font-size: 13px; font-weight: 500; }
+.side-pick { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; }
+button.link { font: inherit; font-size: 13px; color: var(--accent); background: none; border: 0; padding: 0 0 0 6px; cursor: pointer; }
+button.link:hover { text-decoration: underline; }
+
+/* ---------- Play and Learn pages ---------- */
+.group-title { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 8px 2px -6px; }
+.hub-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.hub-card { font: inherit; color: var(--text); text-align: left; display: flex; flex-direction: column; gap: 4px; padding: var(--pad); min-height: 96px; cursor: pointer;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); transition: border-color .12s, background .12s; }
+.hub-card b { font-size: 16px; font-weight: 600; }
+.hub-card:hover { border-color: var(--accent); }
+
+/* ---------- opening courses ---------- */
+.course-grid { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 8px; }
+.card .group-title { margin: 14px 0 0; }
+.card .group-title:first-of-type { margin-top: 2px; }
+.course-card { font: inherit; color: var(--text); text-align: left; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; cursor: pointer;
+  background: var(--raise); border: 1px solid var(--line); border-radius: var(--r); transition: border-color .12s; }
+.course-card:hover { border-color: var(--accent); }
+.course-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.chip { font-size: 12px; font-weight: 500; color: var(--muted); padding: 2px 8px; border-radius: var(--r-sm); background: var(--hover); white-space: nowrap; }
+.course-meter { height: 4px; border-radius: 2px; background: var(--hover); overflow: hidden; margin-top: 4px; }
+.course-meter i { display: block; height: 100%; background: var(--good); }
+.guide-list { display: flex; flex-direction: column; gap: 6px; }
+.guide-row, .line-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: var(--r); background: var(--raise); border: 1px solid var(--line); }
+.guide-row > div, .line-info { display: flex; flex-direction: column; gap: 2px; }
+.line-row + .line-row { margin-top: 6px; }
+.line-acts { display: flex; gap: 6px; flex: none; }
+.line-state { font-size: 12px; font-weight: 500; color: var(--muted); }
+.line-state.st-learned { color: var(--warn); }
+.line-state.st-practised { color: var(--accent); }
+.line-state.st-mastered { color: var(--good); }
+.ideas { margin: 0 0 12px; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.ideas.avoid li::marker { color: var(--bad); }
+.link-back { font: inherit; font-size: 13px; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; align-self: flex-start; }
+#cs-root { display: flex; flex-direction: column; gap: 12px; }
+.lesson-msg { min-height: 72px; }
+.lesson-msg p { margin: 0 0 8px; }
+.why b { font-size: 16px; }
+.op-line .now { color: var(--accent); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.op-line .num { color: var(--muted); }
+.op-line .later { color: var(--muted); }
+@media (max-width: 560px) {
+  .line-row, .guide-row { flex-direction: column; align-items: stretch; }
+  .line-acts .btn, .guide-row .btn { flex: 1; }
+}
+#move-verdict:empty, #review-box .row:has(> #btn-mistakes[hidden]:only-child) { display: none; }
+@media (max-width: 900px) { body.in-lesson [data-panel="openings"] > .segmented, body.in-lesson #op-tabs { display: none; } }

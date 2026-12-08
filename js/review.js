@@ -1,4 +1,4 @@
-// Train → Mistakes: your own mistakes, back on a schedule until you stop making them.
+// Learn → Mistakes: your own mistakes, back on a schedule until you stop making them.
 
 import { Chess } from "../vendor/chess.js";
 import { listCards, dueCards, answer, removeCard, bankStats, logActivity, INTERVALS, MASTERED } from "./bank.js";

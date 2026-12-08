@@ -36,7 +36,7 @@ export function deleteGame(id) {
 const DEFAULT_PROGRESS = {
   puzzle: { rating: 1200, history: [], solved: 0, failed: 0, streak: 0, bestStreak: 0, seen: [] },
   endgames: {}, // id → { done: true, tries: n }
-  openings: { favourites: [], drills: {} }, // drills: key → { done: n, clean: n }
+  openings: { favourites: [], drills: {}, courses: {} }, // drills: key → { done, clean }; courses: id → line → { done, clean, last, next }
   coords: { best: { w: 0, b: 0 }, runs: 0 },
   mistakes: { fixed: 0 },
   coach: { games: 0, moves: 0, good: 0, bad: 0, brilliant: 0, scenarios: 0 },

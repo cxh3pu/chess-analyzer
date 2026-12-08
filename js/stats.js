@@ -347,7 +347,7 @@ export function createStats(ctx) {
     if (stopped) paused = false;
     const msg =
       `Reviewed ${done} game${done === 1 ? "" : "s"}` +
-      (mistakes ? `. ${mistakes} mistake${mistakes === 1 ? "" : "s"} added to Train → Mistakes` : "") +
+      (mistakes ? `. ${mistakes} mistake${mistakes === 1 ? "" : "s"} added to Learn → Mistakes` : "") +
       (!left
         ? ". Your strength report now includes them."
         : autoPaused

@@ -230,7 +230,10 @@ export function errorReason(node) {
 }
 
 /** Short strengths / weaknesses for one game. */
-export function gameTakeaways(s) {
+/** name: null for your own play, or "White" / "Black" when the report is about the other side. */
+export function gameTakeaways(s, name = null) {
+  const Y = name ?? "You";
+  const Yr = name ? `${name}'s` : "Your";
   const good = [];
   const bad = [];
   const ranked = PHASES.filter((p) => s.phases[p] && s.phases[p].n >= 3).sort((a, b) => s.phases[b].acc - s.phases[a].acc);
@@ -238,15 +241,15 @@ export function gameTakeaways(s) {
     const top = ranked[0];
     const low = ranked[ranked.length - 1];
     if (s.phases[top].acc >= 80) good.push(`Strong ${PHASE_NAME[top].toLowerCase()} (${s.phases[top].acc}% accuracy).`);
-    if (s.phases[top].acc - s.phases[low].acc >= 8) bad.push(`Your ${PHASE_NAME[low].toLowerCase()} was the weak part (${s.phases[low].acc}%).`);
+    if (s.phases[top].acc - s.phases[low].acc >= 8) bad.push(`${Yr} ${PHASE_NAME[low].toLowerCase()} was the weak part (${s.phases[low].acc}%).`);
   }
-  if (!s.blunders && s.moves >= 10) good.push("No blunders — well done.");
-  if (s.blunders >= 2) bad.push(`${s.blunders} blunders. Before each move, ask: what does my opponent's last move attack?`);
-  if (s.hung) bad.push(`You left material to be taken ${s.hung} time${s.hung > 1 ? "s" : ""}.`);
-  if (s.missedWin) bad.push(`You missed ${s.missedWin} chance${s.missedWin > 1 ? "s" : ""} to win material or mate.`);
-  if (s.allowedMate) bad.push("You walked into a forced checkmate.");
-  if (s.peak >= 85 && s.low >= 40) good.push("You built a winning position and kept control.");
-  if (s.peak >= 85 && s.low < 40) bad.push("You had a winning position but let it slip.");
+  if (!s.blunders && s.moves >= 10) good.push(name ? "No blunders." : "No blunders — well done.");
+  if (s.blunders >= 2) bad.push(name ? `${s.blunders} blunders.` : `${s.blunders} blunders. Before each move, ask: what does my opponent's last move attack?`);
+  if (s.hung) bad.push(`${Y} left material to be taken ${s.hung} time${s.hung > 1 ? "s" : ""}.`);
+  if (s.missedWin) bad.push(`${Y} missed ${s.missedWin} chance${s.missedWin > 1 ? "s" : ""} to win material or mate.`);
+  if (s.allowedMate) bad.push(`${Y} walked into a forced checkmate.`);
+  if (s.peak >= 85 && s.low >= 40) good.push(`${Y} built a winning position and kept control.`);
+  if (s.peak >= 85 && s.low < 40) bad.push(`${Y} had a winning position but let it slip.`);
   if (s.low <= 15 && s.peak >= 50) good.push("Good fight-back from a bad position.");
   if (s.acc >= 90) good.push(`Excellent accuracy: ${s.acc}%.`);
   return { good, bad };

@@ -97,7 +97,7 @@ export function createHome(ctx, analysis) {
           : "Take the Rival's strength test, then play a longer game against it",
         go: `data-go="rival"`, btn: "Rival",
       },
-      { done: trained, title: "Practise one skill", note: "An opening line, an endgame, a coach game or the best-move challenge", go: `data-go="coach" data-tab="challenge"`, btn: "Train" },
+      { done: trained, title: "Practise one skill", note: "An opening line, an endgame, a coach game or the best-move challenge", go: `data-go="learn"`, btn: "Learn" },
     ];
     const n = items.filter((i) => i.done).length;
     $("#home-plan").innerHTML = items

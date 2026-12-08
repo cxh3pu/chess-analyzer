@@ -12,6 +12,7 @@ import { addMistakes } from "./bank.js";
 import { rivalBot, rivalMove, recordRivalResult, rivalReviewed } from "./rival.js";
 import { play, playMove } from "./sound.js";
 import { botFace } from "./faces.js";
+import { courseFor } from "./courses-data.js";
 import {
   $, colorName, turnOf, uciToMove, moveToUci, checkSquare, winPct, formatEval, pvToSan, uciToSan,
   resolveMove, isPromoOpen, legalDests, loadOpenings, openingAt, toast, download, escapeHtml,
@@ -42,6 +43,7 @@ export function createAnalysis(ctx) {
   let savedOnEnd = false;
   let drill = null; // guided review state
   let gameClocks = null; // seconds left after each move, for imported games that had a clock
+  let reviewFor = null; // which side the report and guided review look at; null = yours (or White on a free board)
   const ERR_TAGS = ["blunder", "mistake", "inaccuracy"];
   const GUIDED_FIRST = 3; // the guided review starts with your worst three
   let active = false;
@@ -491,7 +493,7 @@ export function createAnalysis(ctx) {
 
   // ---------------------------------------------------------------- practise my mistakes
 
-  /** Your mistakes from a reviewed game go to Train → Mistakes, to come back until fixed. */
+  /** Your mistakes from a reviewed game go to Learn → Mistakes, to come back until fixed. */
   function bankMistakes() {
     if (!reportColor) return;
     const list = tree
@@ -500,12 +502,24 @@ export function createAnalysis(ctx) {
       .filter((n) => (n.tag === "mistake" || n.tag === "blunder") && n.parent.best && n.move.color === reportColor)
       .map((n) => ({ fen: n.parent.fen, best: n.parent.best, played: n.uci, san: n.move.san, tag: n.tag, source: "game", gameId, date: tree.headers.Date }));
     const added = addMistakes(list);
-    if (added) setTimeout(() => toast(`${added} mistake${added === 1 ? "" : "s"} added to Train → Mistakes. They'll come back until you fix them.`, 4000), 1200);
+    if (added) setTimeout(() => toast(`${added} mistake${added === 1 ? "" : "s"} added to Learn → Mistakes. They'll come back until you fix them.`, 4000), 1200);
   }
 
-  /** Whose moves the guided review looks at: yours in your games, both sides on a free board. */
+  /** Whose moves the report and guided review look at: the side picked, else yours, else White. */
   function reviewSide() {
-    return reportColor ?? (mode === "play" ? playerColor : null);
+    return reviewFor ?? reportColor ?? (mode === "play" ? playerColor : "w");
+  }
+
+  /** "You" when the side is yours, otherwise "White" / "Black". */
+  const isYou = (c) => !!reportColor && c === reportColor;
+  const who = (c) => (isYou(c) ? "You" : colorName(c));
+  const whose = (c) => (isYou(c) ? "your" : `${colorName(c)}'s`);
+
+  function setReviewSide(c) {
+    if (drill) stopDrill();
+    reviewFor = c;
+    board.setOrientation(c);
+    refresh();
   }
 
   /** Your inaccuracies, mistakes and blunders, worst first. */
@@ -514,7 +528,7 @@ export function createAnalysis(ctx) {
     return tree
       .mainline()
       .slice(1)
-      .filter((n) => ERR_TAGS.includes(n.tag) && n.parent.best && n.parent.best !== n.uci && (!side || n.move.color === side))
+      .filter((n) => ERR_TAGS.includes(n.tag) && n.parent.best && n.parent.best !== n.uci && n.move.color === side)
       .sort((a, b) => (b.drop ?? 0) - (a.drop ?? 0));
   }
 
@@ -536,7 +550,7 @@ export function createAnalysis(ctx) {
     if (!list.length) return toast("Nothing to review: no inaccuracies, mistakes or blunders in this game.");
     engine.stop();
     const side = reviewSide();
-    drill = { list, i: 0, limit: Math.min(GUIDED_FIRST, list.length), tries: 0, fen: null, locked: false, found: 0, seen: 0, revealed: false, points: side ? turningPoints(tree.mainline(), side) : {} };
+    drill = { list, side, i: 0, limit: Math.min(GUIDED_FIRST, list.length), tries: 0, fen: null, locked: false, found: 0, seen: 0, revealed: false, points: turningPoints(tree.mainline(), side) };
     loadDrillPosition();
     renderPanels();
     if (matchMedia("(max-width: 900px)").matches) scrollTo({ top: 0, behavior: "smooth" });
@@ -567,8 +581,9 @@ export function createAnalysis(ctx) {
     board.setArrows([]);
     board.setMarks({});
     const [b, a] = chanceSwing(node);
+    const you = isYou(drill.side);
     renderDrill(
-      `${pointNote(node)}<p>You played <b>${moveLabel(node)}</b> here. Your winning chances went from ${b}% to ${a}%.</p><p>Find a better move for ${colorName(chess.turn())}.</p>`,
+      `${pointNote(node)}<p>${who(drill.side)} played <b>${moveLabel(node)}</b> here. ${you ? "Your" : `${colorName(drill.side)}'s`} winning chances went from ${b}% to ${a}%.</p><p>Find a better move for ${colorName(chess.turn())}.</p>`,
     );
   }
 
@@ -605,7 +620,7 @@ export function createAnalysis(ctx) {
       play("bad");
       board.shake();
       board.setPosition(drill.fen, { lastMove: node.parent.move ?? null, check: checkSquare(new Chess(drill.fen)) });
-      return renderDrill(`${pointNote(node)}<p>That's the move you played in the game. Look for something else.</p>`);
+      return renderDrill(`${pointNote(node)}<p>That's the move ${isYou(drill.side) ? "you" : colorName(drill.side)} played in the game. Look for something else.</p>`);
     }
     // Not the engine's top move: accept it if it's nearly as good
     drill.locked = true;
@@ -670,10 +685,13 @@ export function createAnalysis(ctx) {
       ? `<p>The game turned at <b>${moveLabel(points.turn)}</b>${points.began ? `, and it started to slip at <b>${moveLabel(points.began)}</b>` : ""}.</p>`
       : "";
     drill.done = true;
-    if (gameId && reportColor) saveGame({ id: gameId, guided: true });
+    const you = isYou(drill.side);
+    if (gameId && you) saveGame({ id: gameId, guided: true });
+    const other = drill.side === "w" ? "b" : "w";
     renderDrill(
-      `<p>You found ${found} of ${seen} better moves.</p>${where}
-      ${reportColor ? `<p class="muted small">Your mistakes and blunders from this game are in Train → Mistakes and come back on later days until you get them right.</p>` : ""}`,
+      `<p>You found ${found} of ${seen} better moves for ${you ? "yourself" : colorName(drill.side)}.</p>${where}
+      ${you ? `<p class="muted small">Your mistakes and blunders from this game are in Learn → Mistakes and come back on later days until you get them right.</p>` : ""}
+      <p><button class="btn small" data-drill="other">Now review ${whose(other)} moves</button></p>`,
       [
         left > 0 && `<button class="btn small primary" data-drill="more">Keep going: ${left} smaller one${left === 1 ? "" : "s"}</button>`,
         `<button class="btn small${left > 0 ? "" : " primary"}" data-drill="stop">Done</button>`,
@@ -686,6 +704,10 @@ export function createAnalysis(ctx) {
     if (!drill) return;
     if (what === "stop") return stopDrill();
     if (what === "show") return reveal();
+    if (what === "other") {
+      setReviewSide(drill.side === "w" ? "b" : "w");
+      return startDrill();
+    }
     if (what === "see") {
       const node = drill.list[drill.i];
       stopDrill();
@@ -709,7 +731,7 @@ export function createAnalysis(ctx) {
     board.setMarks({});
     board.setArrows([]);
     $("#mistake-drill").hidden = true;
-    board.setOrientation(reportColor ?? (mode === "play" ? playerColor : board.orientation));
+    board.setOrientation(reviewFor ?? reportColor ?? (mode === "play" ? playerColor : board.orientation));
     refresh();
   }
 
@@ -768,23 +790,28 @@ export function createAnalysis(ctx) {
 
   function renderGameReport() {
     const el = $("#game-report");
-    if (!reviewed || !reportColor || drill) return (el.hidden = true);
+    if (!reviewed || drill) return (el.hidden = true);
+    const side = reviewSide();
     const line = tree.mainline();
-    const s = gameSummary(moveRecords(line, gameClocks), reportColor);
+    const s = gameSummary(moveRecords(line, gameClocks), side);
     if (!s) return (el.hidden = true);
-    const pts = turningPoints(line, reportColor);
+    const pts = turningPoints(line, side);
     const toLook = mistakeNodes().length;
     el.hidden = false;
-    const t = gameTakeaways(s);
+    const you = isYou(side);
+    const t = gameTakeaways(s, you ? null : colorName(side));
     const res = pgnResult();
-    const outcome = res === "1/2-1/2" ? "Draw" : res === "*" ? "Unfinished" : (res === "1-0") === (reportColor === "w") ? "You won" : "You lost";
+    const won = (res === "1-0") === (side === "w");
+    const outcome = res === "1/2-1/2" ? "Draw" : res === "*" ? "Unfinished" : you ? (won ? "You won" : "You lost") : `${colorName(won ? side : side === "w" ? "b" : "w")} won`;
+    const sideBtn = (c) => `<button data-side="${c}" class="${c === side ? "on" : ""}" aria-pressed="${c === side}">${colorName(c)}${isYou(c) ? " (you)" : ""}</button>`;
     const moments = line
       .slice(1)
-      .filter((n) => n.move.color === reportColor && (n.tag === "blunder" || n.tag === "mistake"))
+      .filter((n) => n.move.color === side && (n.tag === "blunder" || n.tag === "mistake"))
       .sort((a, b) => (b.drop ?? 0) - (a.drop ?? 0))
       .slice(0, 3);
     el.innerHTML = `
       <div class="card-head"><strong>Game report</strong><span class="muted small">${outcome}${level != null && mode === "play" ? ` · level ${level}` : ""}</span></div>
+      <div class="side-pick"><span class="muted small">Report for</span><div class="segmented small" role="group" aria-label="Report for">${sideBtn("w")}${sideBtn("b")}</div></div>
       <div class="report-grid">
         <div><b>${s.acc}%</b><span>accuracy</span></div>
         <div><b>~${s.rating}</b><span>played like</span></div>
@@ -798,10 +825,10 @@ export function createAnalysis(ctx) {
         ${t.bad.map((x) => `<li class="bad">${x}</li>`).join("")}
         ${!t.good.length && !t.bad.length ? `<li>A steady game with no big swings.</li>` : ""}
       </ul>
-      ${pts.turn ? `<div class="where"><b>Where it went wrong</b>
+      ${pts.turn ? `<div class="where"><b>Where it went wrong${you ? "" : ` for ${colorName(side)}`}</b>
         ${pts.began ? `<button data-node="${pts.began.id}"><span class="muted small">Started to slip</span><span class="tag-${pts.began.tag ?? "inaccuracy"}">${moveLabel(pts.began)}</span></button>` : ""}
         <button data-node="${pts.turn.id}"><span class="muted small">The game turned</span><span class="tag-${pts.turn.tag ?? "mistake"}">${moveLabel(pts.turn)}</span></button></div>` : ""}
-      ${toLook ? `<div class="row"><button class="btn primary" id="btn-guided">Guided review: your ${Math.min(GUIDED_FIRST, toLook)} worst move${Math.min(GUIDED_FIRST, toLook) === 1 ? "" : "s"}</button></div>` : ""}
+      ${toLook ? `<div class="row"><button class="btn primary" id="btn-guided">Guided review: ${whose(side)} ${Math.min(GUIDED_FIRST, toLook)} worst move${Math.min(GUIDED_FIRST, toLook) === 1 ? "" : "s"}</button></div>` : `<p class="muted small">No inaccuracies, mistakes or blunders by ${you ? "you" : colorName(side)} in this game.</p>`}
       ${moments.length ? `<div class="muted small">Key moments — tap to look:</div><div class="moments">${moments
         .map((n) => `<button data-node="${n.id}"><span class="tag-${n.tag}">${moveLabel(n)}${n.tag === "blunder" ? "??" : "?"}</span> — best was ${uciToSan(n.parent.fen, n.parent.best)}</button>`)
         .join("")}</div>` : ""}
@@ -809,6 +836,7 @@ export function createAnalysis(ctx) {
       <p class="muted small">"Played like" is a rough estimate from how much each move lost.</p>`;
     $("#btn-full-report").onclick = () => ctx.switchMode("stats", { tab: "report" });
     if ($("#btn-guided")) $("#btn-guided").onclick = startDrill;
+    el.querySelectorAll("[data-side]").forEach((b) => (b.onclick = () => setReviewSide(b.dataset.side)));
     el.querySelectorAll("[data-node]").forEach((b) => (b.onclick = () => goTo(findNode(Number(b.dataset.node)))));
   }
 
@@ -824,7 +852,34 @@ export function createAnalysis(ctx) {
 
   function renderOpening() {
     const o = lastOpening(current);
-    $("#opening-name").textContent = o ? `${o.eco} · ${o.name}` : "";
+    const el = $("#opening-name");
+    if (!o) return (el.textContent = "");
+    const side = reportColor ?? (mode === "play" ? playerColor : board.orientation);
+    const c = courseFor(o.name, side) ?? courseFor(o.name);
+    el.innerHTML = `${escapeHtml(o.eco)} · ${escapeHtml(o.name)}${c && !gameInProgress() ? ` <button class="link" data-go="openings" data-course="${c.id}">Learn the ${escapeHtml(c.name)}</button>` : ""}`;
+    const b = el.querySelector("[data-course]");
+    if (b) b.onclick = (e) => {
+      e.stopPropagation();
+      ctx.switchMode("openings", { course: b.dataset.course });
+    };
+  }
+
+  /** The breadcrumb above the panel, and which top-bar button is lit. */
+  function renderCrumb() {
+    const known = (v) => v && !/^\?+$/.test(v);
+    let parent = "Analyse";
+    let here = "Analysis board";
+    if (mode === "play") {
+      parent = "Play";
+      here = bot ? `${bot.name} (${bot.rating})` : `Computer, level ${level}`;
+    } else if (tree.root.children.length && (known(tree.headers.White) || known(tree.headers.Black))) {
+      here = `${tree.headers.White ?? "White"} vs ${tree.headers.Black ?? "Black"}`;
+    }
+    if (drill) here = "Guided review";
+    $("#an-crumb-parent").textContent = parent;
+    $("#an-crumb-parent").dataset.go = parent === "Play" ? "play" : "analysis";
+    $("#an-crumb").textContent = here;
+    ctx.refreshNav?.();
   }
 
   function refresh(animate = false) {
@@ -931,7 +986,13 @@ export function createAnalysis(ctx) {
     $("#engine-lines").hidden = !visible;
     $("#engine-buttons").hidden = !visible;
     $("#btn-best").disabled = !engineOn || thinking || reviewing || !!termOf(current) || computerToMoveAt(current) || !!drill;
-    $("#btn-play-here").disabled = !!termOf(current) || !!drill || inProgress;
+    $("#board-tools").hidden = inProgress || !!drill;
+    for (const b of document.querySelectorAll("#view-side [data-view]")) {
+      b.classList.toggle("on", b.dataset.view === board.orientation);
+      b.setAttribute("aria-pressed", String(b.dataset.view === board.orientation));
+    }
+    for (const b of document.querySelectorAll("#board-tools [data-playfrom]")) b.disabled = !!termOf(current);
+    renderCrumb();
     $("#reply-state").textContent = autoReply ? "on" : "off";
     $("#btn-review").hidden = !hasMoves || inProgress || reviewing || !!drill;
     $("#btn-review").textContent = reviewed ? "Review again" : "Review this game";
@@ -939,7 +1000,7 @@ export function createAnalysis(ctx) {
     $("#btn-mistakes").hidden = !reviewed || !!drill;
     const toLook = reviewed ? mistakeNodes().length : 0;
     $("#btn-mistakes").hidden = !reviewed || !!drill || !toLook;
-    $("#btn-mistakes").textContent = `Guided review (${toLook} move${toLook === 1 ? "" : "s"} to look at)`;
+    $("#btn-mistakes").textContent = `Guided review of ${whose(reviewSide())} moves (${toLook} to look at)`;
     $("#variation-tools").hidden = tree.isMainline(current) || !!drill;
     $("#nav-back").disabled = $("#nav-start").disabled = !current.parent || !!drill;
     $("#nav-fwd").disabled = $("#nav-end").disabled = !current.children.length || !!drill;
@@ -968,6 +1029,7 @@ export function createAnalysis(ctx) {
     gameId = null;
     savedOnEnd = false;
     drill = null;
+    reviewFor = null;
     board.setMarks({});
   }
 
@@ -1122,10 +1184,6 @@ export function createAnalysis(ctx) {
       while (n.children.length) n = n.children[0];
       goTo(n);
     };
-    $("#btn-flip").onclick = () => {
-      board.flip();
-      refresh();
-    };
     $("#btn-takeback").onclick = takeBack;
     $("#btn-resign").onclick = () => confirm("Resign this game?") && resign();
     $("#btn-hint").onclick = hint;
@@ -1152,10 +1210,30 @@ export function createAnalysis(ctx) {
       const best = cache.get(current.fen)?.best ?? shownLines[0]?.pv[0];
       if (best) goTo(tree.play(current, uciToMove(best)), true);
     };
-    $("#btn-play-here").onclick = () => {
+    $("#view-side").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-view]");
+      if (!b) return;
+      board.setOrientation(b.dataset.view);
+      refresh();
+    });
+    $("#board-tools").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-playfrom]");
+      if (!b) return;
       const fen = current.fen;
-      newGame({ newMode: "play", color: turnOf(fen), fen, tc: "none" });
-      toast(`You play ${colorName(turnOf(fen))} from here`);
+      const color = b.dataset.playfrom;
+      newGame({ newMode: "play", color, fen, tc: "none" });
+      toast(`You play ${colorName(color)} from here${turnOf(fen) === color ? "" : ". The computer moves first"}`);
+    });
+    $("#btn-clear-board").onclick = () => {
+      if (gameInProgress() && !confirm("Leave the game in progress? It will be left unfinished.")) return;
+      resetGameState();
+      mode = "analysis";
+      reportColor = null;
+      tree.reset();
+      tree.headers = {};
+      current = tree.root;
+      board.setOrientation("w");
+      refresh();
     };
     $("#btn-editor").onclick = () => ctx.switchMode("editor", { fen: current.fen });
     $("#comment").addEventListener("input", (e) => {
@@ -1210,6 +1288,8 @@ export function createAnalysis(ctx) {
 
   return {
     inProgress: () => gameInProgress(),
+    navName: () => (mode === "play" ? "play" : "analysis"),
+    onFlip: () => refresh(),
     currentFen: () => current.fen,
     quickGame,
     openNewGameDialog: () => $("#btn-new").click(),

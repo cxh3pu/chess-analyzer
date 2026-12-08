@@ -12,9 +12,9 @@
   <title>Atlas Chess Analyzer</title>
   <meta name="description" content="Atlas Chess Analyzer: play bots and friends, review your games with Stockfish, and train with puzzles, openings and endgames. Free, and it works offline.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=08d7b5d3">
+  <link rel="stylesheet" href="styles.css?v=be7932c0">
   <!-- stamp:start (written by stamp.py — don't edit by hand) -->
-  <script type="importmap">{"imports": {"./config.js": "./config.js?v=4b7c0e9f", "./vendor/chess.js": "./vendor/chess.js?v=802443be", "./js/analysis.js": "./js/analysis.js?v=89f320af", "./js/app.js": "./js/app.js?v=f5dba52f", "./js/bank.js": "./js/bank.js?v=8c97c3d0", "./js/board.js": "./js/board.js?v=2f5abc2b", "./js/bots.js": "./js/bots.js?v=127422cf", "./js/coach.js": "./js/coach.js?v=1f2c5a4b", "./js/coords.js": "./js/coords.js?v=7ac4ef6d", "./js/editor.js": "./js/editor.js?v=8660f735", "./js/endgames.js": "./js/endgames.js?v=0d1ed9b7", "./js/engine.js": "./js/engine.js?v=6d510a86", "./js/faces.js": "./js/faces.js?v=9fce8c38", "./js/home.js": "./js/home.js?v=8ab39e21", "./js/import.js": "./js/import.js?v=8888da98", "./js/judge.js": "./js/judge.js?v=66c83e21", "./js/library.js": "./js/library.js?v=9f9b107a", "./js/net.js": "./js/net.js?v=e8a35ab5", "./js/online.js": "./js/online.js?v=099d76da", "./js/openings.js": "./js/openings.js?v=d240a8e2", "./js/piece-classic.js": "./js/piece-classic.js?v=726fb62a", "./js/pieces.js": "./js/pieces.js?v=1ed80629", "./js/puzzles.js": "./js/puzzles.js?v=c9f063ba", "./js/report.js": "./js/report.js?v=f5933ec7", "./js/review.js": "./js/review.js?v=5357907b", "./js/rival.js": "./js/rival.js?v=2e50a935", "./js/sound.js": "./js/sound.js?v=c890aa06", "./js/stats.js": "./js/stats.js?v=920163db", "./js/store.js": "./js/store.js?v=c73f29a5", "./js/tree.js": "./js/tree.js?v=da040439", "./js/util.js": "./js/util.js?v=eea3e74a", "./js/voice.js": "./js/voice.js?v=5b4fc52d"}}</script>
+  <script type="importmap">{"imports": {"./config.js": "./config.js?v=4b7c0e9f", "./vendor/chess.js": "./vendor/chess.js?v=802443be", "./js/analysis.js": "./js/analysis.js?v=88cada65", "./js/app.js": "./js/app.js?v=29bc8064", "./js/bank.js": "./js/bank.js?v=8c97c3d0", "./js/board.js": "./js/board.js?v=2f5abc2b", "./js/bots.js": "./js/bots.js?v=127422cf", "./js/coach.js": "./js/coach.js?v=1f2c5a4b", "./js/coords.js": "./js/coords.js?v=7ac4ef6d", "./js/courses-data.js": "./js/courses-data.js?v=24b36d19", "./js/courses.js": "./js/courses.js?v=c9d3ae24", "./js/editor.js": "./js/editor.js?v=8660f735", "./js/endgames.js": "./js/endgames.js?v=0d1ed9b7", "./js/engine.js": "./js/engine.js?v=6d510a86", "./js/faces.js": "./js/faces.js?v=9fce8c38", "./js/home.js": "./js/home.js?v=ab978f6e", "./js/hubs.js": "./js/hubs.js?v=6574bcbb", "./js/import.js": "./js/import.js?v=8888da98", "./js/judge.js": "./js/judge.js?v=66c83e21", "./js/library.js": "./js/library.js?v=e058b752", "./js/net.js": "./js/net.js?v=e8a35ab5", "./js/online.js": "./js/online.js?v=d6b83c03", "./js/openings.js": "./js/openings.js?v=ca076a71", "./js/piece-classic.js": "./js/piece-classic.js?v=726fb62a", "./js/pieces.js": "./js/pieces.js?v=1ed80629", "./js/puzzles.js": "./js/puzzles.js?v=c9f063ba", "./js/report.js": "./js/report.js?v=59bd39c4", "./js/review.js": "./js/review.js?v=f81bdb95", "./js/rival.js": "./js/rival.js?v=2e50a935", "./js/sound.js": "./js/sound.js?v=c890aa06", "./js/stats.js": "./js/stats.js?v=40feb22b", "./js/store.js": "./js/store.js?v=c73f29a5", "./js/tree.js": "./js/tree.js?v=da040439", "./js/util.js": "./js/util.js?v=eea3e74a", "./js/voice.js": "./js/voice.js?v=5b4fc52d"}}</script>
   <!-- stamp:end -->
 </head>
 <body data-mode="home">
@@ -27,9 +27,10 @@
     </button>
     <nav class="nav" id="nav" aria-label="Main">
       <button data-go="home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Home</span></button>
-      <button data-go="analysis"><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zM13 13h8v8h-8z"/><path d="M13 3h8v8h-8zM3 13h8v8H3z" opacity=".35"/></svg><span>Play</span></button>
+      <button data-go="play"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 1.8 5.4L15.5 14h-7l1.7-5.6A3 3 0 0 1 12 3zM7 15.5h10l1.5 4.5h-13z"/></svg><span>Play</span></button>
+      <button data-go="analysis"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM10 10h7v4.2A6 6 0 0 0 14.2 17H10z" opacity=".35"/><path d="M15.5 11a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM19 18.6l2.4 2.4-1.4 1.4-2.4-2.4z"/></svg><span>Analyse</span></button>
+      <button data-go="learn"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5l-6 3.3z"/></svg><span>Learn</span></button>
       <button data-go="puzzles"><svg viewBox="0 0 24 24"><path d="M10 3a2 2 0 0 1 4 0v2h5v5h-2a2 2 0 0 0 0 4h2v5h-5v-2a2 2 0 0 0-4 0v2H5v-5h2a2 2 0 0 0 0-4H5V5h5z"/></svg><span>Puzzles</span></button>
-      <button data-go="train"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5l-6 3.3z"/></svg><span>Train</span></button>
       <button data-go="stats"><svg viewBox="0 0 24 24"><path d="M4 20V10h4v10zM10 20V4h4v16zM16 20v-7h4v7z"/></svg><span>Stats</span></button>
     </nav>
     <div class="top-actions">
@@ -68,16 +69,17 @@
         </div>
       </div>
       <div class="controls" id="nav-controls">
-        <button class="btn icon" id="nav-start" title="Start (Home)" aria-label="Start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14l-10-7z"/></svg></button>
-        <button class="btn icon" id="nav-back" title="Back (←)" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5v14L7 12z"/></svg></button>
-        <button class="btn icon" id="nav-fwd" title="Forward (→)" aria-label="Forward"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l10-7z"/></svg></button>
-        <button class="btn icon" id="nav-end" title="End (End)" aria-label="End"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l10-7z"/></svg></button>
-        <button class="btn icon" id="btn-flip" title="Flip board (F)" aria-label="Flip board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3 3 7h3v8h2V7h3zM17 21l4-4h-3V9h-2v8h-3z"/></svg></button>
+        <button class="btn icon nav-only" id="nav-start" title="Start (Home)" aria-label="Start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14l-10-7z"/></svg></button>
+        <button class="btn icon nav-only" id="nav-back" title="Back (←)" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5v14L7 12z"/></svg></button>
+        <button class="btn icon nav-only" id="nav-fwd" title="Forward (→)" aria-label="Forward"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l10-7z"/></svg></button>
+        <button class="btn icon nav-only" id="nav-end" title="End (End)" aria-label="End"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l10-7z"/></svg></button>
+        <button class="btn flip-btn" id="btn-flip" title="Turn the board round (F)" aria-label="Turn the board round"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3 3 7h3v8h2V7h3zM17 21l4-4h-3V9h-2v8h-3z"/></svg><span>Flip board</span></button>
       </div>
     </section>
 
     <!-- ============================================================ ONLINE: play a friend -->
     <aside class="panel" data-panel="online" hidden>
+      <nav class="crumb" aria-label="You are here"><button data-go="play">Play</button><span aria-hidden="true">›</span><b>Play a friend</b></nav>
       <article class="card" data-ol="lobby joining">
         <h3>Play a friend online</h3>
         <p class="muted small">Make a game and send your friend the link, or type the code they sent you. Moves go straight from your browser to theirs.</p>
@@ -127,6 +129,7 @@
 
     <!-- ============================================================ RIVAL: adapts to you -->
     <aside class="panel" data-panel="rival" hidden>
+      <nav class="crumb" aria-label="You are here"><button data-go="play">Play</button><span aria-hidden="true">›</span><b>Your Rival</b></nav>
       <article class="card">
         <h3 class="title-av"><span id="rv-face" class="status-av"></span>Your Rival</h3>
         <p class="muted small">It measures how strong you really are, then plays a little above your level and aims at your weak spots. Win and it pushes harder; lose and it eases off. As you get better, it gets better with you.</p>
@@ -155,6 +158,7 @@
     <!-- ============================================================ BOTS -->
     <section class="page" data-panel="bots" hidden>
       <div class="page-head">
+        <nav class="crumb" aria-label="You are here"><button data-go="play">Play</button><span aria-hidden="true">›</span><b>Bots</b></nav>
         <h2>Play a bot</h2>
         <p class="muted">From total beginner to full-strength Stockfish. Beat one, move up. Your bot rating goes up and down with every result. Or let <a href="#rival" data-go="rival">your Rival</a> find your level and push you.</p>
         <div class="kpis bot-kpis"><div><b id="bot-my-rating">–</b><span>your bot rating</span></div><div><b id="bot-my-games">0</b><span>games</span></div><div><b id="bot-next">–</b><span>suggested next</span></div></div>
@@ -167,6 +171,43 @@
       <div id="bot-grid" class="bot-grid"></div>
     </section>
 
+    <!-- ============================================================ PLAY (hub) -->
+    <section class="page" data-panel="play" hidden>
+      <div class="page-head"><h2>Play</h2><p class="muted">Pick an opponent. Every game is saved, and you can review it when it ends.</p></div>
+      <div class="row" id="play-resume-row" hidden><button class="btn primary" id="play-resume">Back to your game in progress</button></div>
+      <h4 class="group-title">Against the computer</h4>
+      <div class="hub-grid">
+        <button class="hub-card" id="play-quick"><b>Quick game</b><span class="muted small" id="play-quick-sub">Your usual strength and clock. Change them in Settings.</span></button>
+        <button class="hub-card" data-go="bots"><b>Choose a bot</b><span class="muted small">Characters from total beginner to full-strength Stockfish.</span></button>
+        <button class="hub-card" data-go="rival"><b>Your Rival</b><span class="muted small">Finds your level, then plays a little above it.</span></button>
+        <button class="hub-card" id="play-custom"><b>Custom game</b><span class="muted small">Choose your colour, strength, clock and a start position.</span></button>
+      </div>
+      <h4 class="group-title">Learn while you play</h4>
+      <div class="hub-grid">
+        <button class="hub-card" data-go="coach" data-tab="coach"><b>Coach game</b><span class="muted small">Every move graded. Bad moves are stopped and explained.</span></button>
+        <button class="hub-card" data-go="coach" data-tab="challenge"><b>Best-move challenge</b><span class="muted small">Find the engine's best move, move after move.</span></button>
+        <button class="hub-card" id="play-blind"><b>Blindfold game</b><span class="muted small">The pieces are hidden. Train your board vision.</span></button>
+      </div>
+      <h4 class="group-title">Against people</h4>
+      <div class="hub-grid">
+        <button class="hub-card" data-go="online"><b>Play a friend</b><span class="muted small">Send a link. Moves go straight from your browser to theirs.</span></button>
+      </div>
+    </section>
+
+    <!-- ============================================================ LEARN (hub) -->
+    <section class="page" data-panel="learn" hidden>
+      <div class="page-head"><h2>Learn</h2><p class="muted">Openings, endgames and your own mistakes. A few minutes a day adds up.</p></div>
+      <div id="learn-due" class="card" hidden></div>
+      <div class="hub-grid">
+        <button class="hub-card" data-go="openings" data-tab="courses"><b>Opening courses</b><span class="muted small" id="learn-courses-sub">8 openings for White and Black, every move explained.</span></button>
+        <button class="hub-card" data-go="openings" data-tab="lines"><b>Practise any opening</b><span class="muted small">Drill any of 3,800 named lines from memory.</span></button>
+        <button class="hub-card" data-go="mistakes"><b>Your mistakes</b><span class="muted small" id="learn-mistakes-sub">Positions from your own games, back until you fix them.</span></button>
+        <button class="hub-card" data-go="stats" data-tab="games"><b>Review your games</b><span class="muted small">Guided review: your worst moves first, then the reason.</span></button>
+        <button class="hub-card" data-go="endgames"><b>Endgames</b><span class="muted small">Win won positions against full-strength Stockfish.</span></button>
+        <button class="hub-card" data-go="coords"><b>Coordinates</b><span class="muted small">Name the squares quickly, from either side.</span></button>
+      </div>
+    </section>
+
     <!-- ============================================================ HOME -->
     <section class="page" data-panel="home" hidden>
       <article class="home-card plan-card">
@@ -176,7 +217,7 @@
       </article>
       <div class="home-grid">
         <article class="home-card primary-card">
-          <h3>Play the computer</h3>
+          <h3>Play</h3>
           <p class="muted small" id="home-play-sub">Pick a level and see a full review when you finish.</p>
           <div class="row">
             <button class="btn primary" id="home-quick">Quick game</button>
@@ -207,9 +248,9 @@
           <div class="row"><button class="btn primary" data-go="coach" data-tab="coach">Coach game</button><button class="btn" data-go="coach" data-tab="challenge">Best-move challenge</button></div>
         </article>
         <article class="home-card">
-          <h3>Train</h3>
+          <h3>Learn</h3>
           <div class="train-links">
-            <button class="link-card" data-go="openings"><b>Openings</b><span class="muted small">Learn your lines</span></button>
+            <button class="link-card" data-go="openings" data-tab="courses"><b>Opening courses</b><span class="muted small">Every move explained</span></button>
             <button class="link-card" data-go="endgames"><b>Endgames</b><span class="muted small">Win won positions</span></button>
             <button class="link-card" data-go="coords"><b>Coordinates</b><span class="muted small">Know the board</span></button>
             <button class="link-card" data-go="mistakes"><b>Mistakes</b><span class="muted small">Fix your own errors</span></button>
@@ -225,26 +266,25 @@
 
     <!-- ============================================================ PLAY & ANALYSE -->
     <aside class="panel" data-panel="analysis" hidden>
-      <div class="panel-head">
-        <div id="status" class="status"></div>
+      <div class="crumb-row">
+        <nav class="crumb" aria-label="You are here"><button data-go="analysis" id="an-crumb-parent">Analyse</button><span aria-hidden="true">›</span><b id="an-crumb">Analysis board</b></nav>
         <details class="menu" id="play-menu">
-          <summary class="btn" aria-label="More actions">⋯</summary>
+          <summary class="btn small">Menu</summary>
           <div class="menu-list">
-            <button id="btn-new">New game…</button>
-            <button id="btn-new-blind">Blindfold game…</button>
-            <button id="btn-import">Import PGN / FEN…</button>
-            <button data-go="stats" data-tab="games">Import from Lichess or Chess.com</button>
-            <button id="btn-export">Export or save…</button>
+            <span class="menu-label">New</span>
+            <button id="btn-new">New game against the computer…</button>
+            <button id="btn-new-blind">New blindfold game…</button>
+            <button id="btn-clear-board">Empty analysis board</button>
             <button id="btn-editor">Set up a position</button>
-            <button id="btn-play-here">Play the computer from here</button>
-            <button data-go="rival">Your Rival (adapts to you)</button>
-            <button data-go="bots">Play a bot (400 – 3200)</button>
-            <button data-go="online">Play a friend online</button>
-            <button data-go="coach" data-tab="coach">Coach game (explains every move)</button>
-            <button data-go="coach" data-tab="challenge">Best-move challenge</button>
+            <span class="menu-label">Bring in a game</span>
+            <button id="btn-import">Paste a PGN or FEN…</button>
+            <button data-go="stats" data-tab="games">My games and online import</button>
+            <span class="menu-label">This game</span>
+            <button id="btn-export">Export or save…</button>
           </div>
         </details>
       </div>
+      <div id="status" class="status"></div>
       <div id="opening-name" class="opening muted small"></div>
 
       <div id="play-bar" class="row" hidden>
@@ -254,7 +294,7 @@
       </div>
 
       <div id="start-box" class="card cta" hidden>
-        <p>Free board. Move either side, or play the computer.</p>
+        <p>An empty analysis board. Move either side, paste a game from the menu, or play the computer.</p>
         <div class="row"><button id="btn-start-play" class="btn primary">Play the computer</button><button id="btn-start-blind" class="btn">Blindfold game</button></div>
       </div>
 
@@ -266,11 +306,17 @@
         <div id="review-summary" class="summary"></div>
         <p id="move-verdict" class="verdict"></p>
         <div class="row">
-          <button id="btn-mistakes" class="btn small primary" hidden>Practise my mistakes</button>
+          <button id="btn-mistakes" class="btn small primary" hidden>Guided review</button>
         </div>
         <div id="mistake-drill" class="drill" hidden></div>
       </div>
       <button id="btn-review" class="btn primary wide" hidden>Review this game</button>
+
+      <div id="board-tools" class="card board-tools">
+        <div class="bt-row"><span class="bt-label">View from</span><div class="segmented small" id="view-side" role="group" aria-label="View the board from"><button data-view="w">White</button><button data-view="b">Black</button></div></div>
+        <div class="bt-row"><span class="bt-label">Play the computer from here</span><div class="row tight"><button class="btn small" data-playfrom="w">as White</button><button class="btn small" data-playfrom="b">as Black</button></div></div>
+        <p class="muted small">Move either side's pieces to try your own ideas. They're kept as side lines, so the game itself doesn't change.</p>
+      </div>
 
       <div id="engine-box" class="card">
         <div class="card-head">
@@ -304,7 +350,7 @@
 
     <!-- ============================================================ BOARD EDITOR -->
     <aside class="panel" data-panel="editor" hidden>
-      <div class="status">Set up a position</div>
+      <nav class="crumb" aria-label="You are here"><button data-go="analysis">Analyse</button><span aria-hidden="true">›</span><b>Set up a position</b></nav>
       <div class="card">
         <p class="muted small">Pick a piece, then tap squares to place it. Tap again with the same piece to remove it.</p>
         <div id="editor-palette" class="palette"></div>
@@ -335,6 +381,7 @@
 
     <!-- ============================================================ PUZZLES -->
     <aside class="panel" data-panel="puzzles" hidden>
+      <nav class="crumb" aria-label="You are here"><b>Puzzles</b></nav>
       <div class="stats-row">
         <div class="stat"><span class="stat-num" id="pz-rating">1200</span><span class="muted small">Rating</span></div>
         <div class="stat"><span class="stat-num" id="pz-streak">0</span><span class="muted small">Streak</span></div>
@@ -375,8 +422,9 @@
       <button id="pz-analyse" class="btn small">Analyse this position</button>
     </aside>
 
-    <!-- ============================================================ TRAIN: sub-navigation is repeated in each panel -->
+    <!-- ============================================================ LEARN: the section tabs are repeated in each panel -->
     <aside class="panel" data-panel="coach" hidden>
+      <nav class="crumb" aria-label="You are here"><button data-go="play">Play</button><span aria-hidden="true">›</span><b>Coach</b></nav>
       <div class="segmented" id="co-tabs" role="tablist"><button data-co="coach" class="on">Coach game</button><button data-co="challenge">Best-move challenge</button></div>
 
       <article class="card" id="co-setup">
@@ -417,7 +465,11 @@
     </aside>
 
     <aside class="panel" data-panel="openings" hidden>
-      <div class="segmented" role="tablist"><button data-go="openings" class="on">Openings</button><button data-go="endgames">Endgames</button><button data-go="coords">Coordinates</button><button data-go="mistakes">Mistakes</button></div>
+      <nav class="crumb" aria-label="You are here"><button data-go="learn">Learn</button><span aria-hidden="true">›</span><b>Openings</b></nav>
+      <div class="segmented" role="tablist" aria-label="Learn"><button data-go="openings" class="on">Openings</button><button data-go="endgames">Endgames</button><button data-go="coords">Coordinates</button><button data-go="mistakes">Mistakes</button></div>
+      <div class="tabs" id="op-tabs" role="tablist" aria-label="Openings"><button data-op="courses" role="tab">Courses</button><button data-op="lines" role="tab">Practise any line</button></div>
+      <div data-opview="courses" id="cs-root"></div>
+      <div data-opview="lines" hidden>
       <div id="op-status" class="status">Pick an opening to practise</div>
       <div class="card" id="op-drill-card" hidden>
         <div class="card-head"><strong id="op-title"></strong></div>
@@ -431,19 +483,21 @@
       </div>
       <div class="card">
         <div class="card-head">
-          <strong>Openings</strong>
+          <strong>All 3,800 named openings</strong>
           <label class="right small">I play
             <select id="op-side"><option value="w">White</option><option value="b">Black</option></select>
           </label>
         </div>
-        <input type="text" id="op-search" placeholder="Search: Sicilian, Ruy Lopez, London, B20…">
+        <input type="text" id="op-search" placeholder="Search: Sicilian, Ruy Lopez, London, B20…" aria-label="Search openings">
         <label class="small"><input type="checkbox" id="op-favs-only"> Only my list ★</label>
         <div id="op-list" class="op-list"></div>
+      </div>
       </div>
     </aside>
 
     <aside class="panel" data-panel="endgames" hidden>
-      <div class="segmented" role="tablist"><button data-go="openings">Openings</button><button data-go="endgames" class="on">Endgames</button><button data-go="coords">Coordinates</button><button data-go="mistakes">Mistakes</button></div>
+      <nav class="crumb" aria-label="You are here"><button data-go="learn">Learn</button><span aria-hidden="true">›</span><b>Endgames</b></nav>
+      <div class="segmented" role="tablist" aria-label="Learn"><button data-go="openings">Openings</button><button data-go="endgames" class="on">Endgames</button><button data-go="coords">Coordinates</button><button data-go="mistakes">Mistakes</button></div>
       <div id="eg-status" class="status">Pick an endgame to practise</div>
       <div class="card" id="eg-controls" hidden>
         <div class="card-head"><strong id="eg-title"></strong></div>
@@ -462,7 +516,8 @@
     </aside>
 
     <aside class="panel" data-panel="coords" hidden>
-      <div class="segmented" role="tablist"><button data-go="openings">Openings</button><button data-go="endgames">Endgames</button><button data-go="coords" class="on">Coordinates</button><button data-go="mistakes">Mistakes</button></div>
+      <nav class="crumb" aria-label="You are here"><button data-go="learn">Learn</button><span aria-hidden="true">›</span><b>Coordinates</b></nav>
+      <div class="segmented" role="tablist" aria-label="Learn"><button data-go="openings">Openings</button><button data-go="endgames">Endgames</button><button data-go="coords" class="on">Coordinates</button><button data-go="mistakes">Mistakes</button></div>
       <div id="cd-status" class="status">Tap the square that's named. 30 seconds.</div>
       <div class="card">
         <div class="stats-row">
@@ -481,7 +536,8 @@
     </aside>
 
     <aside class="panel" data-panel="mistakes" hidden>
-      <div class="segmented" role="tablist"><button data-go="openings">Openings</button><button data-go="endgames">Endgames</button><button data-go="coords">Coordinates</button><button data-go="mistakes" class="on">Mistakes</button></div>
+      <nav class="crumb" aria-label="You are here"><button data-go="learn">Learn</button><span aria-hidden="true">›</span><b>Mistakes</b></nav>
+      <div class="segmented" role="tablist" aria-label="Learn"><button data-go="openings">Openings</button><button data-go="endgames">Endgames</button><button data-go="coords">Coordinates</button><button data-go="mistakes" class="on">Mistakes</button></div>
       <div class="card">
         <div class="kpis kpis-4"><div><b id="mb-due">0</b><span>due now</span></div><div><b id="mb-learning">0</b><span>learning</span></div><div><b id="mb-mastered">0</b><span>mastered</span></div><div><b id="mb-total">0</b><span>in your bank</span></div></div>
         <p class="muted small">Every mistake and blunder you make in a reviewed game or a coach game lands here. Each comes back after 1, 3, 7, 16 and 35 days. Get it wrong and it starts over. Fix the same mistake five times in a row and it's mastered.</p>
@@ -503,11 +559,11 @@
 
     <!-- ============================================================ STATS (owner dashboard) -->
     <section class="page" data-panel="stats" hidden>
-      <div class="page-head"><h2>Stats</h2><p class="muted">How you're doing, what to work on, and every game you've saved.</p></div>
+      <div class="page-head"><h2>Stats</h2><p class="muted">How you're doing, what to work on, and every game you've saved or imported.</p></div>
       <div class="segmented" id="stats-tabs" role="tablist">
         <button data-stab="overview" class="on">Overview</button>
         <button data-stab="report">Strength</button>
-        <button data-stab="games">Games</button>
+        <button data-stab="games">My games</button>
         <button data-stab="data">Data</button>
       </div>
       <div data-stats="overview">
@@ -764,6 +820,6 @@
       document.body.appendChild(d);
     }, true);
   </script>
-  <script type="module" src="js/app.js?v=f5dba52f"></script>
+  <script type="module" src="js/app.js?v=29bc8064"></script>
 </body>
 </html>
