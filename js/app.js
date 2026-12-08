@@ -235,7 +235,7 @@ function enterBrowserFull() {
   if (!ask) return tellOnce(why());
   try {
     const p = ask.call(el, { navigationUI: "hide" });
-    if (p?.catch) p.catch(() => tellOnce(why()));
+    if (p?.catch) p.catch((e) => tellOnce(`${why()}${e?.message ? ` (The browser said: ${e.message}.)` : ""}`));
     // some browsers neither refuse nor go full screen: check after a moment
     setTimeout(() => {
       if (!fullElement() && document.body.classList.contains("full")) tellOnce(why());
