@@ -181,8 +181,8 @@ body[data-mode="analysis"] .flip-btn span { display: none; }
 @media (max-width: 760px) {
   .layout { padding: 6px; }
   .board-row { gap: 4px; }
-  .evalbar { width: 16px; }
-  .evalbar-label { font-size: 8px; }
+  .board-row .evalbar { width: 16px; }
+  .board-row .evalbar-label { font-size: 8px; }
   .board-wrap { width: min(calc(100vw - 32px), 70vh); }
   body:not([data-mode="analysis"]) .board-wrap { width: min(calc(100vw - 12px), 70vh); }
   .board { --piece-boost: 1.25; }
@@ -721,6 +721,9 @@ body.full #btn-full { border-color: var(--accent); }
 }
 @media (max-width: 760px) {
   body.full .layout { padding-top: max(6px, env(safe-area-inset-top)); }
-  body.full .board-wrap { width: min(calc(100vw - 32px), 80vh); }
-  body.full:not([data-mode="analysis"]) .board-wrap { width: min(calc(100vw - 12px), 80vh); }
+  /* the board goes edge to edge */
+  body.full .layout { padding-left: 0; padding-right: 0; }
+  body.full .layout > :not(.board-area) { margin-left: 6px; margin-right: 6px; }
+  body.full .board-wrap { width: min(calc(100vw - 20px), 80vh); }
+  body.full:not([data-mode="analysis"]) .board-wrap { width: min(100vw, 80vh); }
 }

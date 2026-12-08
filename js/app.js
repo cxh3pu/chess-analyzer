@@ -208,15 +208,49 @@ function setFull(on) {
   b.setAttribute("aria-pressed", String(on));
   b.setAttribute("aria-label", on ? "Exit full screen" : "Full screen");
   b.title = on ? "Exit full screen (Esc)" : "Full screen: hide the menus so the board is as big as it can be";
+  if (on) {
+    window.scrollTo({ top: 0 }); // the top bar just went, so start with the whole board in view
+    enterBrowserFull();
+  }
+  else if (fullElement()) (document.exitFullscreen ?? document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
+}
+const fullElement = () => document.fullscreenElement ?? document.webkitFullscreenElement ?? null;
+let told = false;
+const tellOnce = (msg) => {
+  if (told) return;
+  told = true;
+  toast(msg, 6000);
+};
+/** Asks the browser for real full screen. Says why when it can't, instead of doing nothing. */
+function enterBrowserFull() {
+  if (fullElement()) return;
   const el = document.documentElement;
-  if (on && el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
-  if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  const ask = el.requestFullscreen ?? el.webkitRequestFullscreen;
+  const why = () =>
+    standalone() // declared with the install card below
+      ? "Menus hidden. Tap the button again to bring them back."
+      : isIos
+        ? "iPhone only lets videos go full screen, so Atlas hid its own menus. To hide Safari's bars too, tap Share, then Add to Home Screen, and open Atlas from there."
+        : "This browser didn't allow full screen, so Atlas hid its own menus. Open Atlas in Chrome, or add it to your home screen, for real full screen.";
+  if (!ask) return tellOnce(why());
+  try {
+    const p = ask.call(el, { navigationUI: "hide" });
+    if (p?.catch) p.catch(() => tellOnce(why()));
+    // some browsers neither refuse nor go full screen: check after a moment
+    setTimeout(() => {
+      if (!fullElement() && document.body.classList.contains("full")) tellOnce(why());
+    }, 1200);
+  } catch {
+    tellOnce(why());
+  }
 }
 $("#btn-full").onclick = () => setFull(!document.body.classList.contains("full"));
 // leaving the browser's full screen (Esc, a swipe) also brings the menus back
-document.addEventListener("fullscreenchange", () => {
-  if (!document.fullscreenElement) setFull(false);
-});
+const onFullChange = () => {
+  if (!fullElement()) setFull(false);
+};
+document.addEventListener("fullscreenchange", onFullChange);
+document.addEventListener("webkitfullscreenchange", onFullChange);
 
 // One flip button under the board for every page; F does the same
 $("#btn-flip").onclick = () => {
