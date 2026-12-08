@@ -14,7 +14,7 @@ import { play, playMove } from "./sound.js";
 import { botFace } from "./faces.js";
 import { courseFor } from "./courses-data.js";
 import {
-  $, colorName, turnOf, uciToMove, moveToUci, checkSquare, winPct, formatEval, pvToSan, uciToSan,
+  $, colorName, turnOf, uciToMove, moveToUci, checkSquare, winPct, evalScore, formatEval, pvToSan, uciToSan,
   resolveMove, isPromoOpen, legalDests, loadOpenings, openingAt, toast, download, escapeHtml,
 } from "./util.js";
 
@@ -45,7 +45,6 @@ export function createAnalysis(ctx) {
   let gameClocks = null; // seconds left after each move, for imported games that had a clock
   let reviewFor = null; // which side the report and guided review look at; null = yours (or White on a free board)
   const ERR_TAGS = ["blunder", "miss", "mistake", "inaccuracy"];
-  const GUIDED_FIRST = 3; // the guided review starts with your worst three
   let active = false;
   let premove = null; // { from, to } your move queued while the computer thinks
   const cache = new Map(); // fen → { lines, best, depth, legal }
@@ -524,14 +523,31 @@ export function createAnalysis(ctx) {
     refresh();
   }
 
-  /** Your inaccuracies, mistakes and blunders, worst first. */
+  /** Engine score for the side that moved (mate counts as 10000), before and after the move. */
+  function scoreSwing(n) {
+    const s = (e) => evalScore(e) * (n.move.color === "w" ? 1 : -1);
+    return [s(n.parent.eval), s(n.eval)];
+  }
+
+  /**
+   * Every move of the side under review that could have been better, in game order: each
+   * graded inaccuracy, mistake, miss or blunder, plus moves that lost a pawn or more (100
+   * centipawns) even when the grade didn't change. Grades follow winning chances, so once a
+   * game is won or lost a dropped rook or walking into mate barely moves them.
+   */
   function mistakeNodes() {
     const side = reviewSide();
+    const improvable = (n) => {
+      if (ERR_TAGS.includes(n.tag)) return true;
+      if (!n.eval || !n.parent.eval) return false;
+      const [before, after] = scoreSwing(n);
+      if (before >= 10000 && after < 10000) return true; // let a forced mate go
+      return before - after >= 100 && after < 500; // still far ahead after it: not worth a stop
+    };
     return tree
       .mainline()
       .slice(1)
-      .filter((n) => ERR_TAGS.includes(n.tag) && n.parent.best && n.parent.best !== n.uci && n.move.color === side)
-      .sort((a, b) => (b.drop ?? 0) - (a.drop ?? 0));
+      .filter((n) => n.move.color === side && n.parent.best && n.parent.best !== n.uci && improvable(n));
   }
 
   function moveLabel(n) {
@@ -546,13 +562,13 @@ export function createAnalysis(ctx) {
     return [pct(n.parent), pct(n)];
   }
 
-  /** Guided review: your worst moves first. Guess the better move, then see it and why. */
+  /** Guided review: every move that could have been better, in order. Guess the better move, then see it and why. */
   function startDrill() {
     const list = mistakeNodes();
     if (!list.length) return toast("Nothing to review: no inaccuracies, mistakes or blunders in this game.");
     engine.stop();
     const side = reviewSide();
-    drill = { list, side, i: 0, limit: Math.min(GUIDED_FIRST, list.length), tries: 0, fen: null, locked: false, found: 0, seen: 0, revealed: false, points: turningPoints(tree.mainline(), side) };
+    drill = { list, side, i: 0, limit: list.length, tries: 0, fen: null, locked: false, found: 0, seen: 0, revealed: false, points: turningPoints(tree.mainline(), side) };
     loadDrillPosition();
     renderPanels();
     if (matchMedia("(max-width: 900px)").matches) scrollTo({ top: 0, behavior: "smooth" });
@@ -560,8 +576,8 @@ export function createAnalysis(ctx) {
   }
 
   function drillTitle(node) {
-    const name = { blunder: "Blunder", mistake: "Mistake", inaccuracy: "Inaccuracy" }[node.tag];
-    return `<span class="tag-${node.tag}">${name}</span> · ${drill.i + 1} of ${drill.limit}`;
+    const name = { blunder: "Blunder", miss: "Miss", mistake: "Mistake", inaccuracy: "Inaccuracy" }[node.tag];
+    return `<span class="tag-${name ? node.tag : "improve"}">${name ?? "Could be better"}</span> · ${drill.i + 1} of ${drill.limit}`;
   }
 
   function pointNote(node) {
@@ -584,8 +600,13 @@ export function createAnalysis(ctx) {
     board.setMarks({});
     const [b, a] = chanceSwing(node);
     const you = isYou(drill.side);
+    // when the game was already decided the chances hardly move, so give the engine's score instead
+    const cost =
+      b - a >= 5
+        ? `${you ? "Your" : `${colorName(drill.side)}'s`} winning chances went from ${b}% to ${a}%.`
+        : `The engine's score went from ${formatEval(node.parent.eval)} to ${formatEval(node.eval)}.`;
     renderDrill(
-      `${pointNote(node)}<p>${who(drill.side)} played <b>${moveLabel(node)}</b> here. ${you ? "Your" : `${colorName(drill.side)}'s`} winning chances went from ${b}% to ${a}%.</p><p>Find a better move for ${colorName(chess.turn())}.</p>`,
+      `${pointNote(node)}<p>${who(drill.side)} played <b>${moveLabel(node)}</b> here. ${cost}</p><p>Find a better move for ${colorName(chess.turn())}.</p>`,
     );
   }
 
@@ -633,7 +654,11 @@ export function createAnalysis(ctx) {
     const after = res.lines[0] ? winPct(res.lines[0]) : 50;
     const bestPct = winPct(node.parent.eval);
     const loss = mover === "w" ? bestPct - after : after - bestPct;
-    if (chess.isCheckmate() || loss < 7) return drillSolved(m.san, false);
+    // in a decided game the chances barely move, so the score has to hold up too
+    const sign = mover === "w" ? 1 : -1;
+    const scoreAfter = res.lines[0] ? evalScore(res.lines[0]) * sign : 0;
+    const scoreLoss = evalScore(node.parent.eval) * sign - scoreAfter;
+    if (chess.isCheckmate() || (loss < 7 && (scoreLoss < 100 || scoreAfter >= 500))) return drillSolved(m.san, false);
     drill.tries++;
     drill.locked = false;
     play("bad");
@@ -668,7 +693,7 @@ export function createAnalysis(ctx) {
     const body = (line) =>
       `${lead}${pointNote(node)}
       <p>Best was <b>${uciToSan(drill.fen, best)}</b>.${line ? ` The line: <span class="pv">${line}</span>` : ""}</p>
-      ${why ? `<p><b>${node.move.san}</b> was ${{ blunder: "a blunder", mistake: "a mistake", inaccuracy: "an inaccuracy" }[node.tag]}. ${why}</p>` : ""}
+      ${why ? `<p><b>${node.move.san}</b> ${{ blunder: "was a blunder", miss: "was a miss", mistake: "was a mistake", inaccuracy: "was an inaccuracy" }[node.tag] ?? "could have been better"}. ${why}</p>` : ""}
       <p><button class="btn small" data-drill="see">See it in the game</button></p>`;
     const pv = node.parent.eval?.pv;
     if (pv?.length > 1) return renderDrill(body(pvToSan(drill.fen, pv, 8)));
@@ -830,7 +855,7 @@ export function createAnalysis(ctx) {
       ${pts.turn ? `<div class="where"><b>Where it went wrong${you ? "" : ` for ${colorName(side)}`}</b>
         ${pts.began ? `<button data-node="${pts.began.id}"><span class="muted small">Started to slip</span><span class="tag-${pts.began.tag ?? "inaccuracy"}">${moveLabel(pts.began)}</span></button>` : ""}
         <button data-node="${pts.turn.id}"><span class="muted small">The game turned</span><span class="tag-${pts.turn.tag ?? "mistake"}">${moveLabel(pts.turn)}</span></button></div>` : ""}
-      ${toLook ? `<div class="row"><button class="btn primary" id="btn-guided">Guided review: ${whose(side)} ${Math.min(GUIDED_FIRST, toLook)} worst move${Math.min(GUIDED_FIRST, toLook) === 1 ? "" : "s"}</button></div>` : `<p class="muted small">No inaccuracies, mistakes or blunders by ${you ? "you" : colorName(side)} in this game.</p>`}
+      ${toLook ? `<div class="row"><button class="btn primary" id="btn-guided">Guided review: ${toLook} of ${whose(side)} move${toLook === 1 ? "" : "s"} to improve</button></div>` : `<p class="muted small">No moves by ${you ? "you" : colorName(side)} that needed improving in this game.</p>`}
       ${moments.length ? `<div class="muted small">Key moments — tap to look:</div><div class="moments">${moments
         .map((n) => `<button data-node="${n.id}"><span class="tag-${n.tag}">${moveLabel(n)}${n.tag === "blunder" ? "??" : "?"}</span> — best was ${uciToSan(n.parent.fen, n.parent.best)}</button>`)
         .join("")}</div>` : ""}

@@ -302,6 +302,7 @@ body[data-mode="analysis"] .flip-btn span { display: none; }
 .mv .note { margin-left: 2px; font-size: 11px; color: var(--accent); }
 .tag-inaccuracy { color: #e2b93b; }
 .tag-mistake { color: #e88a2a; }
+.tag-improve { color: #8fb3d9; }
 .tag-blunder { color: #e5534b; }
 .tag-miss { color: #e8607a; }
 .tag-best { color: #5fbf6a; }
