@@ -3,7 +3,7 @@
 import { Chess } from "../vendor/chess.js";
 import { listCards, dueCards, answer, removeCard, bankStats, logActivity, INTERVALS, MASTERED } from "./bank.js";
 import { play } from "./sound.js";
-import { $, uciToMove, moveToUci, checkSquare, resolveMove, isPromoOpen, winPct, uciToSan, colorName, escapeHtml, ask } from "./util.js";
+import { $, uciToMove, moveToUci, checkSquare, resolveMove, isPromoOpen, winPct, uciToSan, colorName, escapeHtml, ask, evalScore, formatEval } from "./util.js";
 
 export function createReview(ctx) {
   const { board, engine } = ctx;
@@ -45,6 +45,10 @@ export function createReview(ctx) {
 
   function nextCard() {
     engine.stop();
+    trial = null;
+    $("#mb-try").hidden = true;
+    $("#mb-trial").hidden = true;
+    $("#mb-main").hidden = false;
     card = queue.shift() ?? null;
     if (!card) return finish();
     tries = 0;
@@ -130,6 +134,8 @@ export function createReview(ctx) {
   }
 
   function showNext() {
+    $("#mb-try").hidden = !card;
+    $("#mb-try-mine").hidden = !card?.played || card.played === card.best;
     $("#mb-show").hidden = true;
     $("#mb-next").hidden = false;
     $("#mb-next").textContent = queue.length ? "Next" : "Finish";
@@ -138,6 +144,10 @@ export function createReview(ctx) {
 
   function finish() {
     card = null;
+    trial = null;
+    $("#mb-try").hidden = true;
+    $("#mb-trial").hidden = true;
+    $("#mb-main").hidden = false;
     state = "idle";
     $("#mb-session").hidden = true;
     board.setArrows([]);
@@ -154,6 +164,216 @@ export function createReview(ctx) {
     renderStats();
   }
 
+  // ---------------------------------------------------------------- play it out
+  // Once the answer shows: play on from the best move, or from the move you played
+  // in the game, to see why one is better. The engine answers with the other side's
+  // strongest reply (or you play that side yourself), and each of your moves is graded.
+  let trial = null; // { which, side, fens, moves, replies, last, pre, gradeFor, thinking, saved }
+  const cur = () => trial.fens[trial.fens.length - 1];
+  const other = (c) => (c === "w" ? "b" : "w");
+
+  function startTrial(which) {
+    const uci = which === "best" ? card.best : card.played;
+    if (!uci || state !== "done") return;
+    const c = new Chess(card.fen);
+    const m = c.move(uciToMove(uci));
+    if (!m) return;
+    trial = {
+      which,
+      side: m.color,
+      fens: [card.fen, c.fen()],
+      moves: [m],
+      replies: true,
+      last: null,
+      pre: null,
+      gradeFor: null,
+      thinking: false,
+      saved: { status: $("#mb-status").innerHTML, arrows: board.arrows?.slice() ?? [] },
+    };
+    state = "trial";
+    board.setArrows([]);
+    board.setMarks({});
+    $("#mb-main").hidden = true;
+    $("#mb-try").hidden = true;
+    $("#mb-trial").hidden = false;
+    step();
+  }
+
+  function showTrialPosition(animate) {
+    const c = new Chess(cur());
+    board.setPosition(cur(), { lastMove: trial.moves.at(-1), check: checkSquare(c), animate });
+  }
+
+  /** After any move: show it, then the engine replies, or gets ready to grade your next move. */
+  function step() {
+    showTrialPosition(true);
+    const c = new Chess(cur());
+    if (!c.isGameOver()) {
+      if (c.turn() !== trial.side && trial.replies) return engineReply();
+      if (c.turn() === trial.side) analyseBefore();
+      else if (trial.gradeFor) gradeOnly();
+    }
+    renderTrial();
+  }
+
+  // the best move and score where it's your turn, to grade the move you then play
+  function analyseBefore() {
+    const t = trial;
+    const fen = cur();
+    t.pre = null;
+    engine.run(fen, { movetime: 1000 }).then((res) => {
+      if (trial !== t || res.cancelled || cur() !== fen || !res.lines[0]) return;
+      t.pre = { fen, best: res.best, line: res.lines[0] };
+    });
+  }
+
+  // you moved before the engine finished looking at the position: look now, so the move still gets a grade
+  async function ensureBefore(t) {
+    const g = t.gradeFor;
+    if (!g || t.pre?.fen === g.before) return;
+    const res = await engine.run(g.before, { movetime: 800 });
+    if (trial === t && !res.cancelled && res.lines[0]) t.pre = { fen: g.before, best: res.best, line: res.lines[0] };
+  }
+
+  async function engineReply() {
+    const t = trial;
+    const fen = cur();
+    t.thinking = true;
+    renderTrial();
+    await ensureBefore(t);
+    if (trial !== t || cur() !== fen) return;
+    engine.run(fen, { movetime: 1500 }).then((res) => {
+      if (trial !== t || cur() !== fen) return;
+      t.thinking = false;
+      if (res.cancelled || !active) return renderTrial();
+      grade(fen, res.lines[0]);
+      if (!res.best) return renderTrial();
+      const c = new Chess(fen);
+      const m = c.move(uciToMove(res.best));
+      t.fens.push(c.fen());
+      t.moves.push(m);
+      step();
+    });
+  }
+
+  // playing both sides: no reply, so look at the position only to grade your move
+  async function gradeOnly() {
+    const t = trial;
+    const fen = cur();
+    await ensureBefore(t);
+    if (trial !== t || cur() !== fen) return;
+    engine.run(fen, { movetime: 1000 }).then((res) => {
+      if (trial !== t || res.cancelled || cur() !== fen) return;
+      grade(fen, res.lines[0]);
+      renderTrial();
+    });
+  }
+
+  /** How much your move gave away: the score before it against the engine's score after it. */
+  function grade(afterFen, after) {
+    const g = trial.gradeFor;
+    if (!g || g.after !== afterFen) return;
+    trial.gradeFor = null;
+    const pre = trial.pre;
+    if (!pre || pre.fen !== g.before || !after) return;
+    const sign = trial.side === "w" ? 1 : -1;
+    const loss = Math.max(0, (evalScore(pre.line) - evalScore(after)) * sign);
+    const bestSan = pre.best && pre.best !== g.uci ? uciToSan(g.before, pre.best) : null;
+    const [cls, word] =
+      loss <= 25 || !bestSan ? ["best", "as good as the engine's choice"]
+      : loss <= 70 ? ["good", `good. ${bestSan} was a little better`]
+      : loss <= 180 ? ["inaccuracy", `inaccurate. ${bestSan} was better`]
+      : ["mistake", `a mistake. ${bestSan} was much better`];
+    trial.last = { san: g.san, cls, word, score: formatEval(after) };
+  }
+
+  function canMoveInTrial() {
+    if (state !== "trial" || trial.thinking || isPromoOpen()) return false;
+    const c = new Chess(cur());
+    return !c.isGameOver() && (c.turn() === trial.side || !trial.replies);
+  }
+
+  async function trialMove(from, to) {
+    if (!canMoveInTrial()) return board.render();
+    const before = cur();
+    const mv = await resolveMove(before, from, to);
+    if (!mv || state !== "trial" || cur() !== before) return board.render();
+    const c = new Chess(before);
+    const m = c.move(mv);
+    if (!m) return board.render();
+    trial.fens.push(c.fen());
+    trial.moves.push(m);
+    if (m.color === trial.side) {
+      trial.last = null;
+      trial.gradeFor = { before, after: c.fen(), san: m.san, uci: moveToUci(m) };
+    }
+    step();
+  }
+
+  function renderTrial() {
+    if (!trial) return;
+    const t = trial;
+    const c = new Chess(cur());
+    const me = colorName(t.side);
+    const them = colorName(other(t.side));
+    let now;
+    if (c.isCheckmate()) now = `Checkmate. ${colorName(other(c.turn()))} wins.`;
+    else if (c.isGameOver()) now = "It's a draw.";
+    else if (t.thinking) now = `${them} is thinking…`;
+    else if (c.turn() === t.side) now = `Your move as ${me}.`;
+    else now = `Play ${them}'s reply yourself: the move you expected, or the one that worries you.`;
+    status(
+      `<b>Playing it out: ${t.which === "best" ? "the best move" : "your game move"}, ${escapeHtml(t.moves[0].san)}</b>` +
+        `<br><span class="muted">${t.replies ? `The engine answers with ${them}'s strongest reply. To test a reply you expected, play ${them} yourself.` : `You play both sides. Try the reply you expected, then find the answer to it.`}</span>` +
+        (t.last ? `<br><span class="tag-${t.last.cls} trial-grade">${escapeHtml(t.last.san)}: ${escapeHtml(t.last.word)}.</span> <span class="muted">Score ${t.last.score}.</span>` : "") +
+        `<br>${now}`,
+    );
+    $("#mb-replies").textContent = t.replies ? `I'll play ${them}` : `Engine plays ${them}`;
+    $("#mb-undo").disabled = t.fens.length <= 2 || t.thinking;
+  }
+
+  function endTrial() {
+    if (!trial) return;
+    const saved = trial.saved;
+    trial = null;
+    engine.stop();
+    state = "done";
+    board.setPosition(card.fen, { check: checkSquare(new Chess(card.fen)) });
+    board.setArrows(saved.arrows);
+    status(saved.status);
+    $("#mb-trial").hidden = true;
+    $("#mb-main").hidden = false;
+    showNext();
+  }
+
+  $("#mb-try-best").onclick = () => startTrial("best");
+  $("#mb-try-mine").onclick = () => startTrial("mine");
+  $("#mb-trial-back").onclick = endTrial;
+  $("#mb-restart").onclick = () => {
+    engine.stop();
+    trial.thinking = false;
+    trial.fens = trial.fens.slice(0, 2);
+    trial.moves = trial.moves.slice(0, 1);
+    trial.last = trial.gradeFor = null;
+    step();
+  };
+  $("#mb-undo").onclick = () => {
+    if (trial.fens.length <= 2) return;
+    engine.stop();
+    trial.thinking = false;
+    // back to the last position where it was your move (or the start of the line)
+    do {
+      trial.fens.pop();
+      trial.moves.pop();
+    } while (trial.fens.length > 2 && new Chess(cur()).turn() !== trial.side);
+    trial.last = trial.gradeFor = null;
+    step();
+  };
+  $("#mb-replies").onclick = () => {
+    trial.replies = !trial.replies;
+    step();
+  };
+
   $("#mb-start").onclick = () => start(false);
   $("#mb-practice").onclick = () => start(true);
   $("#mb-show").onclick = reveal;
@@ -169,10 +389,12 @@ export function createReview(ctx) {
 
   return {
     dests(sq) {
+      if (state === "trial") return canMoveInTrial() ? new Chess(cur()).moves({ square: sq, verbose: true }).map((m) => m.to) : [];
       if (state !== "ask" || !card || isPromoOpen()) return [];
       return new Chess(card.fen).moves({ square: sq, verbose: true }).map((m) => m.to);
     },
     async onMove(from, to) {
+      if (state === "trial") return trialMove(from, to);
       if (state !== "ask") return;
       const mv = await resolveMove(card.fen, from, to);
       if (!mv) return board.render();
@@ -181,7 +403,12 @@ export function createReview(ctx) {
     enter() {
       active = true;
       renderStats();
-      if (card) {
+      if (trial) {
+        // came back while playing a line out
+        board.setOrientation(trial.side);
+        trial.thinking = false;
+        step();
+      } else if (card) {
         // came back mid-session
         const c = new Chess(card.fen);
         board.setOrientation(c.turn());
