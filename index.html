@@ -12,9 +12,9 @@
   <title>Atlas Chess Analyzer</title>
   <meta name="description" content="Atlas Chess Analyzer: play bots and friends, review your games with Stockfish, and train with puzzles, openings and endgames. Free, and it works offline.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=06197a3a">
+  <link rel="stylesheet" href="styles.css?v=bba49936">
   <!-- stamp:start (written by stamp.py — don't edit by hand) -->
-  <script type="importmap">{"imports": {"./config.js": "./config.js?v=92016f67", "./vendor/chess.js": "./vendor/chess.js?v=802443be", "./js/analysis.js": "./js/analysis.js?v=925467a5", "./js/app.js": "./js/app.js?v=73db518a", "./js/bank.js": "./js/bank.js?v=8c97c3d0", "./js/board.js": "./js/board.js?v=fda4fe39", "./js/bots.js": "./js/bots.js?v=127422cf", "./js/cloud.js": "./js/cloud.js?v=7645c31d", "./js/coach.js": "./js/coach.js?v=c6282cfd", "./js/coords.js": "./js/coords.js?v=7ac4ef6d", "./js/courses-data.js": "./js/courses-data.js?v=f9d104f6", "./js/courses.js": "./js/courses.js?v=228a247b", "./js/editor.js": "./js/editor.js?v=8660f735", "./js/endgames.js": "./js/endgames.js?v=0d1ed9b7", "./js/engine.js": "./js/engine.js?v=6d510a86", "./js/faces.js": "./js/faces.js?v=9fce8c38", "./js/home.js": "./js/home.js?v=39024277", "./js/hubs.js": "./js/hubs.js?v=b7863c02", "./js/import.js": "./js/import.js?v=342191e5", "./js/judge.js": "./js/judge.js?v=9e9f4391", "./js/library.js": "./js/library.js?v=e058b752", "./js/net.js": "./js/net.js?v=e8a35ab5", "./js/online.js": "./js/online.js?v=cebf6685", "./js/openings.js": "./js/openings.js?v=ca076a71", "./js/piece-classic.js": "./js/piece-classic.js?v=726fb62a", "./js/pieces.js": "./js/pieces.js?v=1ed80629", "./js/puzzles.js": "./js/puzzles.js?v=c9f063ba", "./js/report.js": "./js/report.js?v=3dd593e0", "./js/review.js": "./js/review.js?v=1e51fdba", "./js/rival.js": "./js/rival.js?v=2bd50718", "./js/sound.js": "./js/sound.js?v=c890aa06", "./js/stats.js": "./js/stats.js?v=1130dccc", "./js/store.js": "./js/store.js?v=10382374", "./js/tree.js": "./js/tree.js?v=da040439", "./js/util.js": "./js/util.js?v=f4f1117a", "./js/voice.js": "./js/voice.js?v=5b4fc52d"}}</script>
+  <script type="importmap">{"imports": {"./config.js": "./config.js?v=92016f67", "./vendor/chess.js": "./vendor/chess.js?v=802443be", "./js/analysis.js": "./js/analysis.js?v=925467a5", "./js/app.js": "./js/app.js?v=90f40056", "./js/bank.js": "./js/bank.js?v=8c97c3d0", "./js/board.js": "./js/board.js?v=fda4fe39", "./js/bots.js": "./js/bots.js?v=127422cf", "./js/cloud.js": "./js/cloud.js?v=7645c31d", "./js/coach.js": "./js/coach.js?v=c6282cfd", "./js/coords.js": "./js/coords.js?v=7ac4ef6d", "./js/courses-data.js": "./js/courses-data.js?v=f9d104f6", "./js/courses.js": "./js/courses.js?v=228a247b", "./js/editor.js": "./js/editor.js?v=8660f735", "./js/endgames.js": "./js/endgames.js?v=0d1ed9b7", "./js/engine.js": "./js/engine.js?v=6d510a86", "./js/faces.js": "./js/faces.js?v=9fce8c38", "./js/home.js": "./js/home.js?v=164e10aa", "./js/hubs.js": "./js/hubs.js?v=b7863c02", "./js/import.js": "./js/import.js?v=342191e5", "./js/judge.js": "./js/judge.js?v=9e9f4391", "./js/library.js": "./js/library.js?v=e058b752", "./js/net.js": "./js/net.js?v=e8a35ab5", "./js/online.js": "./js/online.js?v=cebf6685", "./js/openings.js": "./js/openings.js?v=ca076a71", "./js/piece-classic.js": "./js/piece-classic.js?v=726fb62a", "./js/pieces.js": "./js/pieces.js?v=1ed80629", "./js/puzzles.js": "./js/puzzles.js?v=c9f063ba", "./js/report.js": "./js/report.js?v=3dd593e0", "./js/review.js": "./js/review.js?v=1e51fdba", "./js/rival.js": "./js/rival.js?v=2bd50718", "./js/sound.js": "./js/sound.js?v=c890aa06", "./js/stats.js": "./js/stats.js?v=1130dccc", "./js/store.js": "./js/store.js?v=10382374", "./js/tree.js": "./js/tree.js?v=da040439", "./js/util.js": "./js/util.js?v=f4f1117a", "./js/voice.js": "./js/voice.js?v=5b4fc52d"}}</script>
   <!-- stamp:end -->
 </head>
 <body data-mode="home">
@@ -36,14 +36,25 @@
     <div class="top-actions">
       <button id="quick-blind" class="icon-btn" title="Blindfold on/off" aria-label="Blindfold on/off"></button>
       <button id="quick-sound" class="icon-btn" title="Sound on/off" aria-label="Sound on/off"></button>
-      <button id="quick-account" data-go="stats" data-tab="data" class="icon-btn" title="Sign in to sync your devices" aria-label="Account: sign in to sync your devices">
+      <button id="quick-account" class="icon-btn" title="Your account" aria-label="Your account" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4.4 0-8 2.2-8 5v2h16v-2c0-2.8-3.6-5-8-5z"/></svg>
       </button>
+      <button id="quick-signin" class="btn small signin-btn">Sign in</button>
       <button data-go="settings" class="icon-btn" title="Settings" aria-label="Settings">
         <svg viewBox="0 0 24 24"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1L15 3.5h-4L10.7 6a7 7 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.3 2.5h4l.3-2.5a7 7 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
       </button>
     </div>
   </header>
+
+  <dialog id="dlg-signin" class="ask" aria-labelledby="dlg-signin-title">
+    <form id="signin-form">
+      <h2 id="dlg-signin-title">Sign in</h2>
+      <p>Keep your games and progress on all your devices. We email you a sign-in link, so there's no password.</p>
+      <label class="stack signin-field">Email address<input id="signin-email" type="email" autocomplete="email" required placeholder="you@example.com"></label>
+      <p id="signin-msg" class="small" role="status" aria-live="polite"></p>
+      <menu><button type="button" class="btn" id="signin-cancel">Cancel</button><button class="btn primary" id="signin-send">Email me a link</button></menu>
+    </form>
+  </dialog>
 
   <main class="layout">
     <!-- ============================================================ BOARD (Play, Puzzles, Train) -->
@@ -221,15 +232,6 @@
 
     <!-- ============================================================ HOME -->
     <section class="page" data-panel="home" hidden>
-      <article class="home-card acct-card" id="home-acct" hidden>
-        <div class="card-head"><h3>Keep your progress on every device</h3><button class="btn small" id="home-acct-later">Not now</button></div>
-        <p class="muted small">Sign in and your games, puzzle rating, training and Rival follow you to your phone and computer. No password: we email you a link.</p>
-        <form id="home-acct-form" class="row">
-          <label class="stack acct-email">Email address<input id="home-acct-email" type="email" autocomplete="email" required placeholder="you@example.com"></label>
-          <button class="btn primary" id="home-acct-send">Email me a sign-in link</button>
-        </form>
-        <p class="small" id="home-acct-msg" role="status" aria-live="polite"></p>
-      </article>
       <article class="home-card plan-card">
         <div class="card-head"><h3>Today's training</h3><span class="streak-badge" id="home-streak"></span></div>
         <div id="home-plan" class="plan"></div>
@@ -864,6 +866,6 @@
       document.body.appendChild(d);
     }, true);
   </script>
-  <script type="module" src="js/app.js?v=73db518a"></script>
+  <script type="module" src="js/app.js?v=90f40056"></script>
 </body>
 </html>

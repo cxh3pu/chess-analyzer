@@ -25,7 +25,7 @@ import { createOnline } from "./online.js";
 import { createReview } from "./review.js";
 import { createRival } from "./rival.js";
 import { createHubs } from "./hubs.js";
-import { status as syncStatus, onSyncChange } from "./cloud.js";
+import { status as syncStatus, onSyncChange, sendLink } from "./cloud.js";
 
 // Every colour you can fine-tune, grouped by where it comes from
 const COLOR_GROUPS = {
@@ -702,14 +702,53 @@ if (joinCode) {
 } else ctx.switchMode(modes[startPage] && startPage !== "editor" ? startPage : "home", startTab ? { tab: startTab } : undefined, { replace: true });
 window.appReady = true;
 
-// the account button in the top bar: a dot once signed in, and what it means on hover
+// Top bar: "Sign in" when signed out (opens a small dialog); once signed in, a person icon
+// with a dot (green synced, amber last sync failed) that opens Stats → Data → Your account.
 function showAccount() {
   const s = syncStatus();
   const b = $("#quick-account");
-  const label = !s.signedIn ? "Account: sign in to sync your devices" : s.error ? `Signed in as ${s.email ?? "you"}. The last sync didn't finish.` : `Signed in as ${s.email ?? "you"}. Synced across your devices.`;
-  b.title = b.ariaLabel = label;
-  if (s.signedIn) b.dataset.state = s.error ? "error" : "ok";
-  else delete b.dataset.state;
+  $("#quick-signin").hidden = s.signedIn;
+  b.hidden = !s.signedIn;
+  b.title = b.ariaLabel = s.error ? `Signed in as ${s.email ?? "you"}. The last sync didn't finish.` : `Signed in as ${s.email ?? "you"}. Synced across your devices.`;
+  b.dataset.state = s.error ? "error" : "ok";
+}
+$("#quick-account").onclick = () => ctx.switchMode("stats", { tab: "data" });
+{
+  const d = $("#dlg-signin");
+  const msg = (text, bad = false) => {
+    $("#signin-msg").textContent = text;
+    $("#signin-msg").classList.toggle("bad", bad);
+  };
+  $("#quick-signin").onclick = () => {
+    msg("");
+    $("#signin-send").hidden = false;
+    $("#signin-cancel").textContent = "Cancel";
+    d.showModal();
+    $("#signin-email").focus();
+  };
+  $("#signin-cancel").onclick = () => d.close();
+  // a tap on the dimmed area outside the box closes it
+  d.addEventListener("click", (e) => {
+    const r = d.getBoundingClientRect();
+    if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close();
+  });
+  $("#signin-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const email = $("#signin-email").value.trim();
+    if (!email) return;
+    $("#signin-send").disabled = true;
+    msg("Sending…");
+    try {
+      await sendLink(email);
+      msg(`Sent. Open the email from Supabase Auth and tap the link on this device. It can take a minute; check spam too.`);
+      $("#signin-send").hidden = true;
+      $("#signin-cancel").textContent = "Done";
+    } catch (err) {
+      msg(/rate|too many|security purposes/i.test(err.message) ? "Too many sign-in emails were sent recently. Wait a few minutes and try again." : `Couldn't send the email: ${err.message}`, true);
+    } finally {
+      $("#signin-send").disabled = false;
+    }
+  };
 }
 onSyncChange(showAccount);
 showAccount();
