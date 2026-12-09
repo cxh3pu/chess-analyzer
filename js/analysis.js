@@ -562,13 +562,25 @@ export function createAnalysis(ctx) {
     return [pct(n.parent), pct(n)];
   }
 
-  /** Guided review: every move that could have been better, in order. Guess the better move, then see it and why. */
-  function startDrill() {
-    const list = mistakeNodes();
-    if (!list.length) return toast("Nothing to review: no inaccuracies, mistakes or blunders in this game.");
+  /** Every move of the side under review, in game order. */
+  function allNodes() {
+    const side = reviewSide();
+    return tree.mainline().slice(1).filter((n) => n.move.color === side);
+  }
+
+  /** The engine's own choice (or a book move): nothing to guess, the review just says so. */
+  const playedBest = (n) => !n.parent.best || n.uci === n.parent.best || ["book", "best", "great", "brilliant"].includes(n.tag);
+
+  /**
+   * Guided review, in game order. all: every move you played (best moves are shown, the rest
+   * are to guess); otherwise only the moves that could have been better.
+   */
+  function startDrill(all = false) {
+    const list = all ? allNodes() : mistakeNodes();
+    if (!list.length) return toast(all ? "No moves to review yet." : "Nothing to review: no moves that needed improving in this game.");
     engine.stop();
     const side = reviewSide();
-    drill = { list, side, i: 0, limit: list.length, tries: 0, fen: null, locked: false, found: 0, seen: 0, revealed: false, points: turningPoints(tree.mainline(), side) };
+    drill = { list, all, flagged: new Set(mistakeNodes()), side, i: 0, limit: list.length, tries: 0, fen: null, locked: false, found: 0, seen: 0, good: 0, revealed: false, points: turningPoints(tree.mainline(), side) };
     loadDrillPosition();
     renderPanels();
     if (matchMedia("(max-width: 900px)").matches) scrollTo({ top: 0, behavior: "smooth" });
@@ -576,8 +588,9 @@ export function createAnalysis(ctx) {
   }
 
   function drillTitle(node) {
-    const name = { blunder: "Blunder", miss: "Miss", mistake: "Mistake", inaccuracy: "Inaccuracy" }[node.tag];
-    return `<span class="tag-${name ? node.tag : "improve"}">${name ?? "Could be better"}</span> · ${drill.i + 1} of ${drill.limit}`;
+    const g = GRADES[node.tag];
+    const name = g ? `${gradeIcon(node.tag)} <span style="color:${g.color}">${g.label}</span>` : `<span class="tag-improve">${playedBest(node) ? "Played" : "Could be better"}</span>`;
+    return `${name} · ${drill.i + 1} of ${drill.limit}`;
   }
 
   function pointNote(node) {
@@ -592,12 +605,25 @@ export function createAnalysis(ctx) {
     drill.tries = 0;
     drill.locked = false;
     drill.revealed = false;
-    drill.seen++;
     const chess = new Chess(drill.fen);
     board.setOrientation(chess.turn());
     board.setPosition(drill.fen, { lastMove: node.parent.move ? node.parent.move : null, check: checkSquare(chess) });
     board.setArrows([]);
     board.setMarks({});
+    if (playedBest(node)) {
+      // nothing to find: show the move that was played and go on
+      drill.revealed = drill.locked = true;
+      drill.good++;
+      board.setArrows([{ from: node.uci.slice(0, 2), to: node.uci.slice(2, 4) }]);
+      const what =
+        node.tag === "book" ? "a book move, the known way to play this opening"
+        : !node.parent.best ? "a move the engine didn't check"
+        : node.tag === "brilliant" ? "the best move, and a brilliant one"
+        : node.tag === "great" ? "the best move, and the only good one here"
+        : "the best move";
+      return renderDrill(`${pointNote(node)}<p>${who(drill.side)} played <b>${moveLabel(node)}</b>: ${what}.</p>`);
+    }
+    drill.seen++;
     const [b, a] = chanceSwing(node);
     const you = isYou(drill.side);
     // when the game was already decided the chances hardly move, so give the engine's score instead
@@ -605,8 +631,9 @@ export function createAnalysis(ctx) {
       b - a >= 5
         ? `${you ? "Your" : `${colorName(drill.side)}'s`} winning chances went from ${b}% to ${a}%.`
         : `The engine's score went from ${formatEval(node.parent.eval)} to ${formatEval(node.eval)}.`;
+    const close = !drill.flagged.has(node) ? "Close, but there was a better move. " : "";
     renderDrill(
-      `${pointNote(node)}<p>${who(drill.side)} played <b>${moveLabel(node)}</b> here. ${cost}</p><p>Find a better move for ${colorName(chess.turn())}.</p>`,
+      `${pointNote(node)}<p>${who(drill.side)} played <b>${moveLabel(node)}</b> here. ${close}${cost}</p><p>Find a better move for ${colorName(chess.turn())}.</p>`,
     );
   }
 
@@ -658,7 +685,10 @@ export function createAnalysis(ctx) {
     const sign = mover === "w" ? 1 : -1;
     const scoreAfter = res.lines[0] ? evalScore(res.lines[0]) * sign : 0;
     const scoreLoss = evalScore(node.parent.eval) * sign - scoreAfter;
-    if (chess.isCheckmate() || (loss < 7 && (scoreLoss < 100 || scoreAfter >= 500))) return drillSolved(m.san, false);
+    // and it has to beat the move that was played (which may have been nearly best already)
+    const [pb, pa] = scoreSwing(node);
+    const better = scoreLoss <= 30 || scoreLoss < pb - pa - 20;
+    if (chess.isCheckmate() || (loss < 7 && better && (scoreLoss < 100 || scoreAfter >= 500))) return drillSolved(m.san, false);
     drill.tries++;
     drill.locked = false;
     play("bad");
@@ -715,8 +745,9 @@ export function createAnalysis(ctx) {
     const you = isYou(drill.side);
     if (gameId && you) saveGame({ id: gameId, guided: true });
     const other = drill.side === "w" ? "b" : "w";
+    const good = drill.good ? `<p>${drill.good} of ${you ? "your" : `${colorName(drill.side)}'s`} ${list.length} moves were already the best${drill.good === list.length ? "" : " (or a book move)"}.</p>` : "";
     renderDrill(
-      `<p>You found ${found} of ${seen} better moves for ${you ? "yourself" : colorName(drill.side)}.</p>${where}
+      `${seen ? `<p>You found ${found} of ${seen} better moves for ${you ? "yourself" : colorName(drill.side)}.</p>` : ""}${good}${where}
       ${you ? `<p class="muted small">Your mistakes and blunders from this game are in Learn → Mistakes and come back on later days until you get them right.</p>` : ""}
       <p><button class="btn small" data-drill="other">Now review ${whose(other)} moves</button></p>`,
       [
@@ -732,8 +763,9 @@ export function createAnalysis(ctx) {
     if (what === "stop") return stopDrill();
     if (what === "show") return reveal();
     if (what === "other") {
+      const all = drill.all;
       setReviewSide(drill.side === "w" ? "b" : "w");
-      return startDrill();
+      return startDrill(all);
     }
     if (what === "see") {
       const node = drill.list[drill.i];
@@ -855,14 +887,16 @@ export function createAnalysis(ctx) {
       ${pts.turn ? `<div class="where"><b>Where it went wrong${you ? "" : ` for ${colorName(side)}`}</b>
         ${pts.began ? `<button data-node="${pts.began.id}"><span class="muted small">Started to slip</span><span class="tag-${pts.began.tag ?? "inaccuracy"}">${moveLabel(pts.began)}</span></button>` : ""}
         <button data-node="${pts.turn.id}"><span class="muted small">The game turned</span><span class="tag-${pts.turn.tag ?? "mistake"}">${moveLabel(pts.turn)}</span></button></div>` : ""}
-      ${toLook ? `<div class="row"><button class="btn primary" id="btn-guided">Guided review: ${toLook} of ${whose(side)} move${toLook === 1 ? "" : "s"} to improve</button></div>` : `<p class="muted small">No moves by ${you ? "you" : colorName(side)} that needed improving in this game.</p>`}
+      <div class="row"><button class="btn primary" id="btn-guided-all">Guided review: every move ${you ? "you" : colorName(side)} played</button>${toLook ? `<button class="btn" id="btn-guided">Only the ${toLook} to improve</button>` : ""}</div>
+      ${toLook ? "" : `<p class="muted small">No moves by ${you ? "you" : colorName(side)} that needed improving in this game.</p>`}
       ${moments.length ? `<div class="muted small">Key moments — tap to look:</div><div class="moments">${moments
         .map((n) => `<button data-node="${n.id}"><span class="tag-${n.tag}">${moveLabel(n)}${n.tag === "blunder" ? "??" : "?"}</span> — best was ${uciToSan(n.parent.fen, n.parent.best)}</button>`)
         .join("")}</div>` : ""}
       <div class="row"><button class="btn small" id="btn-full-report">My full strength report</button></div>
       <p class="muted small">"Played like" is a rough estimate from how much each move lost.</p>`;
     $("#btn-full-report").onclick = () => ctx.switchMode("stats", { tab: "report" });
-    if ($("#btn-guided")) $("#btn-guided").onclick = startDrill;
+    if ($("#btn-guided")) $("#btn-guided").onclick = () => startDrill(false);
+    $("#btn-guided-all").onclick = () => startDrill(true);
     el.querySelectorAll("[data-side]").forEach((b) => (b.onclick = () => setReviewSide(b.dataset.side)));
     el.querySelectorAll("[data-node]").forEach((b) => (b.onclick = () => goTo(findNode(Number(b.dataset.node)))));
   }
@@ -1033,10 +1067,11 @@ export function createAnalysis(ctx) {
     $("#btn-review").hidden = !hasMoves || inProgress || reviewing || !!drill;
     $("#btn-review").textContent = reviewed ? "Review again" : "Review this game";
     $("#review-box").hidden = !(reviewing || reviewed);
-    $("#btn-mistakes").hidden = !reviewed || !!drill;
     const toLook = reviewed ? mistakeNodes().length : 0;
-    $("#btn-mistakes").hidden = !reviewed || !!drill || !toLook;
-    $("#btn-mistakes").textContent = `Guided review of ${whose(reviewSide())} moves (${toLook} to look at)`;
+    $("#btn-mistakes").hidden = !reviewed || !!drill;
+    $("#btn-mistakes").textContent = `Guided review of every one of ${whose(reviewSide())} moves`;
+    $("#btn-mistakes-only").hidden = !reviewed || !!drill || !toLook;
+    $("#btn-mistakes-only").textContent = `Only the ${toLook} to improve`;
     $("#variation-tools").hidden = tree.isMainline(current) || !!drill;
     $("#nav-back").disabled = $("#nav-start").disabled = !current.parent || !!drill;
     $("#nav-fwd").disabled = $("#nav-end").disabled = !current.children.length || !!drill;
@@ -1224,7 +1259,8 @@ export function createAnalysis(ctx) {
     $("#btn-resign").onclick = () => confirm("Resign this game?") && resign();
     $("#btn-hint").onclick = hint;
     $("#btn-review").onclick = runReview;
-    $("#btn-mistakes").onclick = startDrill;
+    $("#btn-mistakes").onclick = () => startDrill(true);
+    $("#btn-mistakes-only").onclick = () => startDrill(false);
     $("#mistake-drill").addEventListener("click", (e) => {
       const b = e.target.closest("[data-drill]");
       if (b) drillAction(b.dataset.drill);
