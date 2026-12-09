@@ -4,7 +4,7 @@ import { listGames, getProgress } from "./library.js";
 import { strengthReport } from "./report.js";
 import { bankStats, activityOn, streak, recentDays, dayKey } from "./bank.js";
 import { rivalBot } from "./rival.js";
-import { $, escapeHtml } from "./util.js";
+import { $, escapeHtml, ask } from "./util.js";
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -118,8 +118,8 @@ export function createHome(ctx, analysis) {
       .join("");
   }
 
-  $("#home-quick").onclick = () => {
-    if (analysis.inProgress() && !confirm("Start a new game? The one in progress will be left unfinished.")) return;
+  $("#home-quick").onclick = async () => {
+    if (analysis.inProgress() && !(await ask({ title: "Start a new game?", text: "The one in progress will be left unfinished.", ok: "Start a new game", cancel: "Keep playing" }))) return;
     ctx.switchMode("analysis");
     analysis.quickGame();
   };

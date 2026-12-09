@@ -145,6 +145,59 @@ export function openingAt(fen) {
   return byPosition?.get(fen.split(" ").slice(0, 4).join(" ")) ?? null;
 }
 
+// ------------------------------------------------------------------ ask / tell (in place of confirm and alert)
+
+/**
+ * A question in the app's own style. Resolves true for the main button, false for Cancel,
+ * Esc or a tap outside. danger: the main button is red (for losing or deleting something).
+ */
+export function ask({ title, text = "", ok = "OK", cancel = "Cancel", danger = false }) {
+  return new Promise((resolve) => {
+    let d = $("#dlg-ask");
+    if (!d) {
+      d = document.createElement("dialog");
+      d.id = "dlg-ask";
+      d.className = "ask";
+      d.setAttribute("aria-labelledby", "dlg-ask-title");
+      document.body.append(d);
+      // a tap on the dimmed area outside the box cancels
+      d.addEventListener("click", (e) => {
+        const r = d.getBoundingClientRect();
+        if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.finish?.(false);
+      });
+    }
+    d.innerHTML = `<form method="dialog">
+        <h2 id="dlg-ask-title">${escapeHtml(title)}</h2>
+        ${text ? `<p>${escapeHtml(text)}</p>` : ""}
+        <menu>${cancel ? `<button value="cancel" class="btn">${escapeHtml(cancel)}</button>` : ""}<button value="ok" class="btn ${danger ? "danger solid" : "primary"}">${escapeHtml(ok)}</button></menu>
+      </form>`;
+    // answer from the button itself, not the "close" event, which some browsers deliver late or not at all
+    let done = false;
+    d.finish = (yes) => {
+      if (done) return;
+      done = true;
+      if (d.open) d.close();
+      resolve(yes);
+    };
+    d.querySelector("form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      d.finish(e.submitter?.value === "ok");
+    });
+    d.oncancel = (e) => {
+      e.preventDefault(); // Esc
+      d.finish(false);
+    };
+    d.onkeydown = (e) => e.key === "Escape" && (e.preventDefault(), d.finish(false));
+    d.onclose = () => d.finish(false);
+    d.showModal();
+    // for anything that loses or deletes, Enter means "Cancel"
+    (d.querySelector(danger && cancel ? "button[value=cancel]" : "button[value=ok]")).focus();
+  });
+}
+
+/** A message with one OK button. */
+export const tell = (title, text = "") => ask({ title, text, cancel: null });
+
 // ------------------------------------------------------------------ toast
 
 export function toast(text, ms = 2200) {

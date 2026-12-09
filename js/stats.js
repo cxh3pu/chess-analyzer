@@ -7,7 +7,7 @@ import { strengthReport, PHASES, PHASE_NAME } from "./report.js";
 import { ENDGAMES } from "./endgames.js";
 import { nice } from "./puzzles.js";
 import { gameRow, outcomeOf } from "./home.js";
-import { $, $$, download, toast, escapeHtml } from "./util.js";
+import { $, $$, download, toast, escapeHtml, ask } from "./util.js";
 import { fetchGames, saveImported, unreviewedImports, reviewGame, SITES } from "./import.js";
 import { load, save as saveKey } from "./store.js";
 
@@ -363,13 +363,13 @@ export function createStats(ctx) {
     batch.stop = true;
     ctx.engine.stop();
   };
-  $("#st-games").addEventListener("click", (e) => {
+  $("#st-games").addEventListener("click", async (e) => {
     const b = e.target.closest("[data-act]");
     const id = e.target.closest(".game-row")?.dataset.id;
     if (!b || !id) return;
     if (b.dataset.act === "open") return ctx.switchMode("analysis", { gameId: id });
     if (b.dataset.act === "guided") return ctx.switchMode("analysis", { gameId: id, guided: true });
-    if (confirm("Delete this game? This can't be undone.")) {
+    if (await ask({ title: "Delete this game?", text: "This can't be undone.", ok: "Delete", danger: true })) {
       deleteGame(id);
       renderGames();
     }
@@ -397,7 +397,7 @@ export function createStats(ctx) {
     if (!file) return;
     try {
       const data = JSON.parse(await file.text());
-      if (!confirm("Restore this backup? It replaces your current games, progress and settings.")) return;
+      if (!(await ask({ title: "Restore this backup?", text: "It replaces your current games, progress and settings.", ok: "Restore", danger: true }))) return;
       importAll(data);
       location.reload();
     } catch {
@@ -405,26 +405,26 @@ export function createStats(ctx) {
     }
     e.target.value = "";
   };
-  $("#dt-reset-puzzles").onclick = () => {
-    if (!confirm("Reset your puzzle rating to 1200 and clear your puzzle history? This can't be undone.")) return;
+  $("#dt-reset-puzzles").onclick = async () => {
+    if (!(await ask({ title: "Reset your puzzle rating?", text: "Your rating goes back to 1200 and your puzzle history is cleared. This can't be undone.", ok: "Reset", danger: true }))) return;
     updateProgress((p) => (p.puzzle = { rating: 1200, history: [], solved: 0, failed: 0, streak: 0, bestStreak: 0, seen: [] }));
     toast("Puzzle progress reset");
     renderData();
   };
-  $("#dt-reset-training").onclick = () => {
-    if (!confirm("Clear your openings, endgames, coordinates and mistake-practice progress? This can't be undone.")) return;
+  $("#dt-reset-training").onclick = async () => {
+    if (!(await ask({ title: "Clear your training progress?", text: "Openings, endgames, coordinates and mistake practice start again. Your favourite openings and your repertoire are kept. This can't be undone.", ok: "Clear it", danger: true }))) return;
     updateProgress((p) => {
       p.endgames = {};
-      p.openings = { favourites: p.openings.favourites, drills: {} };
+      p.openings = { favourites: p.openings.favourites, repertoire: p.openings.repertoire, drills: {}, courses: {} };
       p.coords = { best: { w: 0, b: 0 }, runs: 0 };
       p.mistakes = { fixed: 0 };
     });
-    toast("Training progress reset (favourite openings kept)");
+    toast("Training progress reset (favourite openings and repertoire kept)");
   };
-  $("#dt-delete-games").onclick = () => {
+  $("#dt-delete-games").onclick = async () => {
     const n = listGames().length;
     if (!n) return toast("There are no saved games.");
-    if (!confirm(`Delete all ${n} saved games? Download a backup first if you might want them. This can't be undone.`)) return;
+    if (!(await ask({ title: `Delete all ${n} saved games?`, text: "Download a backup first if you might want them. This can't be undone.", ok: "Delete all", danger: true }))) return;
     save("games", []);
     toast("All games deleted");
     renderData();

@@ -10,7 +10,7 @@ const guestId = () => "g" + rand(8);
 import { saveGame, updateProgress, getProgress } from "./library.js";
 import { load, save } from "./store.js";
 import { play, playMove } from "./sound.js";
-import { $, colorName, uciToMove, moveToUci, checkSquare, resolveMove, isPromoOpen, toast, escapeHtml } from "./util.js";
+import { $, colorName, uciToMove, moveToUci, checkSquare, resolveMove, isPromoOpen, toast, escapeHtml, ask } from "./util.js";
 
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => CODE_CHARS[b % CODE_CHARS.length]).join("");
@@ -581,8 +581,8 @@ export function createOnline(ctx) {
   };
   $("#ol-share").onclick = () => navigator.share?.({ title: "Play chess with me", text: `Play chess with me. Game code: ${code}`, url: inviteLink() }).catch(() => {});
   $("#ol-cancel").onclick = leave;
-  $("#ol-resign").onclick = () => {
-    if (phase !== "playing" || !confirm("Resign this game?")) return;
+  $("#ol-resign").onclick = async () => {
+    if (phase !== "playing" || !(await ask({ title: "Resign this game?", text: `${oppName} wins.`, ok: "Resign", cancel: "Keep playing", danger: true })) || phase !== "playing") return;
     finish({ result: myColor === "w" ? "0-1" : "1-0", text: `You resigned. ${oppName} wins.` }, { tell: { t: "resign" } });
   };
   $("#ol-draw").onclick = () => {
@@ -609,8 +609,8 @@ export function createOnline(ctx) {
   };
   $("#ol-analyse").onclick = () => lastGameId && ctx.switchMode("analysis", { gameId: lastGameId });
   $("#ol-leave2").onclick = () => leave();
-  $("#ol-leave").onclick = () => {
-    if (phase === "playing" && !confirm("Leave this game? You'll resign it.")) return;
+  $("#ol-leave").onclick = async () => {
+    if (phase === "playing" && !(await ask({ title: "Leave this game?", text: `Leaving resigns it, so ${oppName} wins.`, ok: "Leave and resign", cancel: "Keep playing", danger: true }))) return;
     if (phase === "playing") finish({ result: myColor === "w" ? "0-1" : "1-0", text: "You left the game" }, { tell: { t: "resign" } });
     leave();
   };

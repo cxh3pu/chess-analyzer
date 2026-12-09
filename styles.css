@@ -793,3 +793,16 @@ body.full #btn-full { border-color: var(--accent); }
 .rep-note { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; margin: 10px 0; border-radius: var(--r); background: var(--raise); font-size: 14px; line-height: 1.45; }
 .rep-note.off { border-left: 3px solid #e88a2a; }
 .rep-note .btn { white-space: nowrap; flex: none; }
+
+/* ---------- ask / tell: the app's own confirm box ---------- */
+dialog.ask { width: min(400px, 92vw); padding: 22px 22px 18px; }
+dialog.ask h2 { font-size: 18px; margin: 0 0 8px; }
+dialog.ask p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
+dialog.ask menu { margin-top: 20px; }
+dialog.ask menu .btn { min-width: 96px; min-height: 40px; justify-content: center; }
+.btn.danger.solid { background: #e5534b; border-color: #e5534b; color: #fff; font-weight: 600; }
+.btn.danger.solid:hover { background: #d4463e; }
+dialog.ask[open] { animation: ask-in .14s ease-out; }
+@keyframes ask-in { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { dialog.ask[open] { animation: none; } }
+@media (max-width: 480px) { dialog.ask menu .btn { flex: 1; } }

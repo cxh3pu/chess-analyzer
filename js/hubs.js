@@ -1,6 +1,6 @@
 // The Play and Learn pages: one place that lists everything in each section.
 
-import { $, escapeHtml } from "./util.js";
+import { $, escapeHtml, ask } from "./util.js";
 import { bankStats } from "./bank.js";
 import { COURSES, dueLines } from "./courses.js";
 
@@ -35,8 +35,8 @@ export function createHubs(ctx, analysis) {
     ctx.switchMode("analysis");
     fn();
   };
-  $("#play-quick").onclick = () => {
-    if (analysis.inProgress() && !confirm("Start a new game? The one in progress will be left unfinished.")) return;
+  $("#play-quick").onclick = async () => {
+    if (analysis.inProgress() && !(await ask({ title: "Start a new game?", text: "The one in progress will be left unfinished.", ok: "Start a new game", cancel: "Keep playing" }))) return;
     startIn(analysis.quickGame);
   };
   $("#play-custom").onclick = () => startIn(analysis.openNewGameDialog);

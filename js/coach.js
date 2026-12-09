@@ -16,7 +16,7 @@ import { gradeMove, explainMove, GRADES, BAD, playLine, lineText, forYou, gradeM
 import { play, playMove } from "./sound.js";
 import {
   $, $$, turnOf, colorName, uciToMove, moveToUci, checkSquare, resolveMove, isPromoOpen, legalDests,
-  loadOpenings, openingAt, toast, escapeHtml, formatEval,
+  loadOpenings, openingAt, toast, escapeHtml, formatEval, ask,
 } from "./util.js";
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -630,8 +630,8 @@ export function createCoach(ctx) {
   });
   $("#co-level").oninput = (e) => ($("#co-level-out").textContent = e.target.value);
   $("#co-go").onclick = begin;
-  $("#co-new").onclick = () => {
-    if (phase === "play" && hist.length > 2 && !confirm("Start a new one? This game ends here.")) return;
+  $("#co-new").onclick = async () => {
+    if (phase === "play" && hist.length > 2 && !(await ask({ title: "Start a new game?", text: "This game ends here.", ok: "Start a new one", cancel: "Keep playing" }))) return;
     if (sub === "challenge" && streak) endStreak();
     showSetup();
   };
@@ -710,9 +710,18 @@ export function createCoach(ctx) {
     enter(args = {}) {
       active = true;
       if (args.tab && args.tab !== sub) {
-        if (phase !== "setup" && phase !== "over" && hist.length && !confirm("Leave the game in progress?")) args = {};
-        else {
-          sub = args.tab;
+        const tab = args.tab;
+        if (phase !== "setup" && phase !== "over" && hist.length) {
+          // show the game first; switch only if you say so
+          args = {};
+          ask({ title: "Leave this game?", text: "The game in progress ends here.", ok: "Leave it", cancel: "Keep playing" }).then((yes) => {
+            if (yes && active) {
+              sub = tab;
+              showSetup();
+            }
+          });
+        } else {
+          sub = tab;
           return showSetup();
         }
       }

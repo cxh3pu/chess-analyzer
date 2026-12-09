@@ -3,7 +3,7 @@
 import { Chess } from "../vendor/chess.js";
 import { listCards, dueCards, answer, removeCard, bankStats, logActivity, INTERVALS, MASTERED } from "./bank.js";
 import { play } from "./sound.js";
-import { $, uciToMove, moveToUci, checkSquare, resolveMove, isPromoOpen, winPct, uciToSan, colorName, escapeHtml } from "./util.js";
+import { $, uciToMove, moveToUci, checkSquare, resolveMove, isPromoOpen, winPct, uciToSan, colorName, escapeHtml, ask } from "./util.js";
 
 export function createReview(ctx) {
   const { board, engine } = ctx;
@@ -151,8 +151,8 @@ export function createReview(ctx) {
   $("#mb-next").onclick = nextCard;
   $("#mb-stop").onclick = finish;
   $("#mb-open").onclick = () => card?.gameId && ctx.switchMode("analysis", { gameId: card.gameId, review: false });
-  $("#mb-delete").onclick = () => {
-    if (!card || !confirm("Remove this position from your bank?")) return;
+  $("#mb-delete").onclick = async () => {
+    if (!card || !(await ask({ title: "Remove this position?", text: "It leaves your mistakes bank and won't come back for practice.", ok: "Remove it", danger: true }))) return;
     removeCard(card.id);
     nextCard();
     renderStats();

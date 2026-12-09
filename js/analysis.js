@@ -16,7 +16,7 @@ import { courseFor } from "./courses-data.js";
 import { leftRepertoire } from "./courses.js";
 import {
   $, colorName, turnOf, uciToMove, moveToUci, checkSquare, winPct, evalScore, formatEval, pvToSan, uciToSan,
-  resolveMove, isPromoOpen, legalDests, loadOpenings, openingAt, toast, download, escapeHtml,
+  resolveMove, isPromoOpen, legalDests, loadOpenings, openingAt, toast, download, escapeHtml, ask, tell,
 } from "./util.js";
 
 export function createAnalysis(ctx) {
@@ -1211,7 +1211,7 @@ export function createAnalysis(ctx) {
       if (dlg.returnValue !== "ok") return;
       const f = form.elements;
       const fen = f.fen.value.trim();
-      if (fen && !validateFen(fen).ok) return alert("That FEN isn't a valid position: " + validateFen(fen).error);
+      if (fen && !validateFen(fen).ok) return tell("That position isn't valid", validateFen(fen).error);
       ctx.settings.computerLevel = Number(f.level.value);
       ctx.settings.helpDuringPlay = f.help.checked;
       ctx.settings.timeControl = f.time.value;
@@ -1275,7 +1275,9 @@ export function createAnalysis(ctx) {
       goTo(n);
     };
     $("#btn-takeback").onclick = takeBack;
-    $("#btn-resign").onclick = () => confirm("Resign this game?") && resign();
+    $("#btn-resign").onclick = async () => {
+      if (await ask({ title: "Resign this game?", text: "It counts as a loss.", ok: "Resign", cancel: "Keep playing", danger: true })) resign();
+    };
     $("#btn-hint").onclick = hint;
     $("#btn-review").onclick = runReview;
     $("#btn-mistakes").onclick = () => startDrill(true);
@@ -1315,8 +1317,8 @@ export function createAnalysis(ctx) {
       newGame({ newMode: "play", color, fen, tc: "none" });
       toast(`You play ${colorName(color)} from here${turnOf(fen) === color ? "" : ". The computer moves first"}`);
     });
-    $("#btn-clear-board").onclick = () => {
-      if (gameInProgress() && !confirm("Leave the game in progress? It will be left unfinished.")) return;
+    $("#btn-clear-board").onclick = async () => {
+      if (gameInProgress() && !(await ask({ title: "Leave this game?", text: "The game in progress will be left unfinished.", ok: "Leave it", cancel: "Keep playing" }))) return;
       resetGameState();
       mode = "analysis";
       reportColor = null;
