@@ -25,6 +25,7 @@ import { createOnline } from "./online.js";
 import { createReview } from "./review.js";
 import { createRival } from "./rival.js";
 import { createHubs } from "./hubs.js";
+import { status as syncStatus, onSyncChange } from "./cloud.js";
 
 // Every colour you can fine-tune, grouped by where it comes from
 const COLOR_GROUPS = {
@@ -700,3 +701,15 @@ if (joinCode) {
   ctx.switchMode("online", { join: joinCode }, { replace: true });
 } else ctx.switchMode(modes[startPage] && startPage !== "editor" ? startPage : "home", startTab ? { tab: startTab } : undefined, { replace: true });
 window.appReady = true;
+
+// the account button in the top bar: a dot once signed in, and what it means on hover
+function showAccount() {
+  const s = syncStatus();
+  const b = $("#quick-account");
+  const label = !s.signedIn ? "Account: sign in to sync your devices" : s.error ? `Signed in as ${s.email ?? "you"}. The last sync didn't finish.` : `Signed in as ${s.email ?? "you"}. Synced across your devices.`;
+  b.title = b.ariaLabel = label;
+  if (s.signedIn) b.dataset.state = s.error ? "error" : "ok";
+  else delete b.dataset.state;
+}
+onSyncChange(showAccount);
+showAccount();
