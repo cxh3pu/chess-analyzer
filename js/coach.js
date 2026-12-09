@@ -416,7 +416,8 @@ export function createCoach(ctx) {
   function sandbox(fromFen, label, lastU) {
     const ret = returnPhase();
     stopScenario();
-    scenario = { kind: "sandbox", fen: fromFen, base: fromFen, label, moves: [], lastU, ret };
+    // fens/ucis: every position and move so far, for Take back; replies: the engine plays the other side
+    scenario = { kind: "sandbox", fen: fromFen, base: fromFen, label, moves: [], fens: [fromFen], ucis: [lastU], lastU, ret, replies: true, last: null };
     phase = "scenario";
     updateProgress((p) => p.coach.scenarios++);
     show(fromFen, { last: lastOf(null, lastU) });
@@ -436,6 +437,8 @@ export function createCoach(ctx) {
     const m = new Chess(before).move(uciToMove(res.best));
     s.fen = playLine(before, [res.best]).fens[0];
     s.moves.push(m.san);
+    s.fens.push(s.fen);
+    s.ucis.push(res.best);
     show(s.fen, { last: lastOf(null, res.best), animate: true });
     playMove(m, new Chess(s.fen).inCheck());
     renderScenario();
@@ -448,18 +451,35 @@ export function createCoach(ctx) {
     const m = new Chess(before).move(uciToMove(uci));
     s.fen = playLine(before, [uci]).fens[0];
     s.moves.push(m.san);
+    s.fens.push(s.fen);
+    s.ucis.push(uci);
     show(s.fen, { last: lastOf(null, uci), animate: true });
     playMove(m, new Chess(s.fen).inCheck());
+    if (m.color !== you) {
+      // you played the other side yourself: no grade, just where it stands
+      renderScenario();
+      return sandboxEval();
+    }
+    s.last = null;
     renderScenario();
     if (gameOver(s.fen)) return renderScenario();
-    // grade quietly so you still see the badge, then the engine answers
+    // grade it (badge, and in words with the better move), then the engine answers
+    const after = s.fen;
+    s.grading = true;
+    renderScenario();
     const r = await grade(before, uci);
-    if (r && scenario === s && settings().showBadges && s.fen === r.afterFen) {
-      board.setBadge(uci.slice(2, 4), r.grade.tag);
-      badgeSound(r.grade.tag);
+    if (scenario !== s || s.fen !== after) return;
+    s.grading = false;
+    if (r) {
+      if (settings().showBadges) {
+        board.setBadge(uci.slice(2, 4), r.grade.tag);
+        badgeSound(r.grade.tag);
+      }
       s.lastEval = r.after;
+      s.last = { san: m.san, tag: r.grade.tag, better: GRADES[r.grade.tag].good || r.expl.bestSan === m.san ? null : r.expl.bestSan, score: formatEval(r.after) };
     }
-    if (scenario === s && !gameOver(s.fen)) sandboxReply();
+    renderScenario();
+    if (s.replies && !gameOver(s.fen)) sandboxReply();
   }
 
   async function sandboxEval() {
@@ -555,10 +575,25 @@ export function createCoach(ctx) {
     el.hidden = false;
     if (s.kind === "sandbox") {
       const over = gameOver(s.fen);
+      const them = colorName(you === "w" ? "b" : "w");
+      const toMove = turnOf(s.fen);
+      const now = over ? `<b>${over}</b>`
+        : s.thinking ? "Stockfish is thinking…"
+        : s.grading ? "Checking your move…"
+        : toMove === you ? `Your move${s.lastEval ? ` · ${forYou(s.lastEval, you)}` : ""}`
+        : s.replies ? `${them} to move.`
+        : `Play ${them}'s reply yourself: the move you expected, or the one that worries you.`;
+      const last = s.last ? `${gradeHtml(s.last.tag)} <b>${escapeHtml(s.last.san)}</b>${s.last.better ? `: <b>${escapeHtml(s.last.better)}</b> was better` : ""} <span class="muted small">Score ${s.last.score}.</span><br>` : "";
       el.innerHTML = `<b>Scenario:</b> ${escapeHtml(s.label)}<br>
-        <span class="muted small">${s.moves.length ? escapeHtml(s.moves.join(" ")) : "You're playing on against full-strength Stockfish."}</span><br>
-        ${over ? `<b>${over}</b>` : s.thinking ? "Stockfish is thinking…" : `Your move${s.lastEval ? ` · ${forYou(s.lastEval, you)}` : ""}`}
-        <div class="row"><button class="btn small" data-sc="restart">Start this scenario again</button><button class="btn small primary" data-sc="back">Back to the game</button></div>`;
+        <span class="muted small">${s.moves.length ? escapeHtml(s.moves.join(" ")) : s.replies ? `You're playing on against full-strength Stockfish. To test a reply you expected, play ${them} yourself.` : `You play both sides.`}</span><br>
+        ${last}${now}
+        <div class="row">
+          <button class="btn small" data-sc="replies">${s.replies ? `I'll play ${them}` : `Stockfish plays ${them}`}</button>
+          <button class="btn small" data-sc="undo"${s.fens.length <= 1 ? " disabled" : ""}>Take back</button>
+          <button class="btn small" data-sc="restart">Start again</button>
+          <button class="btn small" data-sc="game"${over ? " disabled" : ""}>Play a game from here</button>
+          <button class="btn small primary" data-sc="back">Back to the game</button>
+        </div>`;
       return;
     }
     const seq = playLine(s.base, s.ucis);
@@ -679,6 +714,34 @@ export function createCoach(ctx) {
     if (!a || !s) return;
     if (a === "back") return backToGame();
     if (a === "restart") return sandbox(s.base, s.label, s.lastU);
+    if (a === "undo" && s.kind === "sandbox") {
+      if (s.fens.length <= 1) return;
+      token++; // drop a reply or grade on its way
+      s.thinking = s.grading = false;
+      // back to the last position where it was your move (or the start)
+      do {
+        s.fens.pop();
+        s.ucis.pop();
+        s.moves.pop();
+      } while (s.fens.length > 1 && turnOf(s.fens.at(-1)) !== you);
+      s.fen = s.fens.at(-1);
+      s.last = s.lastEval = null;
+      show(s.fen, { last: lastOf(null, s.ucis.at(-1)) });
+      renderScenario();
+      if (s.replies && turnOf(s.fen) !== you && !gameOver(s.fen)) sandboxReply();
+      else sandboxEval();
+      return;
+    }
+    if (a === "replies" && s.kind === "sandbox") {
+      s.replies = !s.replies;
+      if (!s.replies) {
+        token++;
+        s.thinking = false;
+      } else if (turnOf(s.fen) !== you && !gameOver(s.fen)) return sandboxReply();
+      return renderScenario();
+    }
+    // a proper game against the computer from this position (the coach game waits here)
+    if (a === "game" && s.kind === "sandbox") return ctx.switchMode("analysis", { fen: s.fen, play: true, color: you });
     if (a === "prev") return advanceScenario(-1);
     if (a === "next") return advanceScenario(1);
     if (a === "replay") return watch(s.kind, s.from);
@@ -694,7 +757,7 @@ export function createCoach(ctx) {
     dests(sq) {
       if (isPromoOpen() || busy) return [];
       if (phase === "play" && turnOf(fen) === you) return legalDests(fen, sq);
-      if (phase === "scenario" && scenario?.kind === "sandbox" && !scenario.thinking && turnOf(scenario.fen) === you && !gameOver(scenario.fen))
+      if (phase === "scenario" && scenario?.kind === "sandbox" && !scenario.thinking && !scenario.grading && (turnOf(scenario.fen) === you || !scenario.replies) && !gameOver(scenario.fen))
         return legalDests(scenario.fen, sq);
       return [];
     },
