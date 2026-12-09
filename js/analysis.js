@@ -1099,7 +1099,7 @@ export function createAnalysis(ctx) {
     $("#engine-lines").hidden = !visible;
     $("#engine-buttons").hidden = !visible;
     $("#btn-best").disabled = !engineOn || thinking || reviewing || !!termOf(current) || computerToMoveAt(current) || !!drill;
-    $("#board-tools").hidden = inProgress || !!drill;
+    $("#board-tools").hidden = inProgress || !!drill || !!trial;
     for (const b of document.querySelectorAll("#view-side [data-view]")) {
       b.classList.toggle("on", b.dataset.view === board.orientation);
       b.setAttribute("aria-pressed", String(b.dataset.view === board.orientation));
@@ -1132,6 +1132,19 @@ export function createAnalysis(ctx) {
   // The engine plays the other side with its best reply, or you play it yourself to test the reply
   // you had in mind. Each of your moves is graded against the engine.
 
+  /** On the analysis board: play on from the position on the board, as either colour, against the engine. */
+  function startTrialHere(color) {
+    engine.stop();
+    board.setMarks({});
+    board.setArrows([]);
+    // from the last move of the game, new moves would join the game itself: remember to take them off again
+    const atEnd = !current.children.length && tree.isMainline(current);
+    trial = { resume: null, node: null, side: color, start: current, which: "here", atEnd, replies: true, last: null, pending: current, grade: null, thinking: false };
+    board.setOrientation(color);
+    goTo(current, true);
+    if (matchMedia("(max-width: 900px)").matches) scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   function startTrial(which) {
     const node = drill.list[drill.i];
     const resume = drill;
@@ -1153,6 +1166,11 @@ export function createAnalysis(ctx) {
     engine.stop();
     $("#trial-card").hidden = true;
     if (!t) return refresh();
+    // from the analysis board: back to where you started; the moves stay as side lines
+    if (!t.resume) {
+      if (t.atEnd) for (const c of [...t.start.children]) tree.remove(c);
+      return goTo(t.start, true);
+    }
     // back to the same position in the guided review, with its answer showing
     drill = t.resume;
     const { seen, good } = drill;
@@ -1209,12 +1227,13 @@ export function createAnalysis(ctx) {
       : turnOf(current.fen) === trial.side ? `Your move as ${you}.`
       : trial.replies ? `${them} to move.`
       : `Play ${them}'s reply yourself: the move you expected, or the one that worries you.`;
-    const san = trial.which === "best" ? uciToSan(trial.node.parent.fen, trial.node.parent.best) : trial.node.move.san;
+    const here = trial.which === "here";
+    const san = here ? "" : trial.which === "best" ? uciToSan(trial.node.parent.fen, trial.node.parent.best) : trial.node.move.san;
     const last = trial.last
       ? `<p class="trial-grade"><span class="tag-${trial.last.cls}">${escapeHtml(trial.last.san)}: ${escapeHtml(trial.last.word)}.</span> <span class="muted">Score ${trial.last.score}.</span></p>`
       : "";
     el.innerHTML = `
-      <div class="drill-head"><b>Try it out: ${trial.which === "best" ? "the best move" : "your move"}, ${escapeHtml(san)}</b><span class="muted small">you play ${you}</span></div>
+      <div class="drill-head"><b>${here ? "Playing it out from here" : `Try it out: ${trial.which === "best" ? "the best move" : "your move"}, ${escapeHtml(san)}`}</b><span class="muted small">you play ${you}</span></div>
       <p class="muted small">${trial.replies
         ? `The engine answers with ${them}'s strongest reply. To test a reply you had in mind, play ${them} yourself.`
         : `You play both sides. Make the ${them} move you expected, then find the answer as ${you}.`}</p>
@@ -1224,7 +1243,7 @@ export function createAnalysis(ctx) {
         <button class="btn small" data-trial="replies">${trial.replies ? `I'll play ${them}` : `Engine plays ${them}`}</button>
         <button class="btn small" data-trial="undo"${current === trial.start ? " disabled" : ""}>Take back</button>
         <button class="btn small" data-trial="restart">Start again</button>
-        <button class="btn small primary" data-trial="back">Back to the review</button>
+        <button class="btn small primary" data-trial="back">${here ? "Back to the position" : "Back to the review"}</button>
       </div>`;
   }
 
@@ -1473,10 +1492,7 @@ export function createAnalysis(ctx) {
     $("#board-tools").addEventListener("click", (e) => {
       const b = e.target.closest("[data-playfrom]");
       if (!b) return;
-      const fen = current.fen;
-      const color = b.dataset.playfrom;
-      newGame({ newMode: "play", color, fen, tc: "none" });
-      toast(`You play ${colorName(color)} from here${turnOf(fen) === color ? "" : ". The computer moves first"}`);
+      startTrialHere(b.dataset.playfrom);
     });
     $("#btn-clear-board").onclick = async () => {
       if (gameInProgress() && !(await ask({ title: "Leave this game?", text: "The game in progress will be left unfinished.", ok: "Leave it", cancel: "Keep playing" }))) return;
