@@ -214,6 +214,8 @@ pop-ups. Plus computer strength, think time, clock, engine depth, and all the lo
 | `js/judge.js`, `js/coach.js` | Move grades and explanations; Coach game and Best-move challenge |
 | `js/report.js` | Game report and strength report: accuracy, phases, mistake types, rating estimate |
 | `js/library.js`, `js/store.js` | Saving games and progress in the browser |
+| `js/cloud.js` | Optional account: emailed sign-in link, sync of games and progress across devices (Supabase, EU) |
+| `supabase/` | The database tables and security rules (`schema.sql`), and a test that one user can't see another's data (`rls-test.sql`) |
 | `js/editor.js` | Set up position |
 | `js/board.js`, `js/pieces.js`, `js/piece-classic.js` | The board and piece drawing |
 | `js/engine.js` | Talks to Stockfish |
@@ -263,5 +265,23 @@ marked "non-commercial" there were deliberately left out, so this app could be s
 ## Hosting it for free (when you want to)
 
 It's a folder of static files, so any static host works — e.g. Cloudflare Pages or GitHub Pages, both free.
-Nothing is sent anywhere: games, analysis and progress stay in the player's browser (the only outside link is
-"see on Lichess" under a solved puzzle).
+Without an account nothing is sent anywhere: games, analysis and progress stay in the player's browser (the only
+outside link is "see on Lichess" under a solved puzzle).
+
+### Accounts and sync (optional)
+
+Stats → Data → **Your account**: sign in with an emailed link (no password) and games, progress, the mistake bank,
+the training log and the Rival are kept in a Supabase database as well, so every device you sign in on has the same.
+
+- **Where:** Supabase free plan, project `atlas-chess`, region West EU (Ireland). Only the email address and chess
+  data are stored. "Delete my account" removes both.
+- **Security:** the key in `js/cloud.js` is Supabase's *publishable* key and is public by design. Row-level security
+  (`supabase/schema.sql`) lets a signed-in user read and change only their own rows; signed-out requests get
+  nothing. Never put the *secret* key in the app.
+- **How sync decides:** games merge one by one (the newest copy of each game wins; deleting a game deletes it
+  everywhere). Progress, mistake bank, training log and best streak are one value each: the most recent change wins.
+  The first time a device joins an account that already has progress, it asks which to keep.
+- **Email:** Supabase's built-in mailer only sends to members of the Supabase organisation and only a few emails
+  an hour. To let friends sign up, add your own mail server (Authentication → Emails → SMTP Settings).
+- **Free plan pauses** after a week with no use: the app keeps working on its own; click *Restore* in the Supabase
+  dashboard to sync again.

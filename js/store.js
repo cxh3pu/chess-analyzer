@@ -12,12 +12,18 @@ export function load(key, fallback) {
   }
 }
 
+// Told about every save, so account sync (cloud.js) can send the change on.
+let saveHook = null;
+export const setSaveHook = (fn) => (saveHook = fn);
+
 export function save(key, value) {
   try {
     localStorage.setItem(PREFIX + key, JSON.stringify(value));
   } catch (err) {
     console.warn("Couldn't save", key, err);
+    return;
   }
+  saveHook?.(key, value);
 }
 
 export function remove(key) {

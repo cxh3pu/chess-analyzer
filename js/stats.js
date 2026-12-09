@@ -10,6 +10,7 @@ import { gameRow, outcomeOf } from "./home.js";
 import { $, $$, download, toast, escapeHtml, ask } from "./util.js";
 import { fetchGames, saveImported, unreviewedImports, reviewGame, SITES } from "./import.js";
 import { load, save as saveKey } from "./store.js";
+import { status as syncStatus, sync, sendLink, signOut, deleteAccount, onSyncChange, takeLinkResult } from "./cloud.js";
 
 const DAY = 86400000;
 const dayKey = (d) => new Date(d).toDateString();
@@ -383,8 +384,112 @@ export function createStats(ctx) {
       const k = localStorage.key(i);
       if (k.startsWith("chess-analyzer:")) bytes += k.length + (localStorage.getItem(k)?.length ?? 0);
     }
-    $("#dt-storage").textContent = `${listGames().length} game${listGames().length === 1 ? "" : "s"} and your progress use about ${Math.max(1, Math.round((bytes * 2) / 1024))} KB of this browser's storage (browsers allow about 5 MB). Everything stays on this device — download a backup to move it to another.`;
+    $("#dt-storage").textContent = `${listGames().length} game${listGames().length === 1 ? "" : "s"} and your progress use about ${Math.max(1, Math.round((bytes * 2) / 1024))} KB of this browser's storage (browsers allow about 5 MB). ${syncStatus().signedIn ? "A copy is kept in your account." : "Everything stays on this device unless you sign in."}`;
+    renderAccount();
   }
+
+  // ---------------------------------------------------------------- account
+  const ago = (iso) => {
+    const s = Math.round((Date.now() - Date.parse(iso)) / 1000);
+    return s < 60 ? "just now" : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : new Date(iso).toLocaleDateString("en-ZA", { day: "numeric", month: "long" });
+  };
+  const acctMsg = (text, bad = false) => {
+    const el = $("#acct-msg");
+    el.textContent = text;
+    el.className = `small${bad ? " tag-mistake" : ""}`;
+  };
+  function renderAccount() {
+    const s = syncStatus();
+    $("#acct-out").hidden = s.signedIn;
+    $("#acct-in").hidden = !s.signedIn;
+    if (!s.signedIn) return;
+    $("#acct-who").textContent = s.email ?? "your account";
+    $("#acct-state").textContent = s.syncing ? "Syncing…" : s.error ? `The last sync didn't finish: ${s.error}` : s.lastSync ? `Last synced ${ago(s.lastSync)}. Changes are sent a few seconds after you make them.` : "Not synced yet.";
+    $("#acct-sync").disabled = s.syncing;
+  }
+  onSyncChange(() => document.body.dataset.mode === "stats" && tab === "data" && renderAccount());
+
+  const chooseSide = () =>
+    ask({
+      title: "Which progress should this device use?",
+      text: "Your account already has progress from another device, and this device has its own. Your games are merged either way. For your puzzle rating, training, mistake bank and Rival, pick one to keep.",
+      ok: "Use my account's",
+      cancel: "Keep this device's",
+    }).then((yes) => (yes ? "account" : "device"));
+
+  /** Syncs, and reloads the page when data in this browser was replaced, so every screen shows it. */
+  async function syncNow(opts = {}) {
+    const { changed } = await sync({ choose: chooseSide, ...opts });
+    const s = syncStatus();
+    if (s.error) acctMsg(s.error, true);
+    if (changed) {
+      sessionStorage.setItem("atlas-synced", "1");
+      location.reload();
+    }
+    return s;
+  }
+  $("#acct-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const email = $("#acct-email").value.trim();
+    if (!email) return;
+    $("#acct-send").disabled = true;
+    acctMsg("Sending…");
+    try {
+      await sendLink(email);
+      acctMsg(`Check ${email} for an email from Supabase Auth and tap the link in it on this device. It can take a minute; look in spam too.`);
+    } catch (err) {
+      acctMsg(/rate|too many|security purposes/i.test(err.message) ? "Too many sign-in emails were sent recently. Wait a few minutes and try again." : `Couldn't send the email: ${err.message}`, true);
+    } finally {
+      $("#acct-send").disabled = false;
+    }
+  };
+  $("#acct-sync").onclick = async () => {
+    acctMsg("");
+    const s = await syncNow();
+    if (!s.error) acctMsg("Up to date.");
+  };
+  $("#acct-signout").onclick = async () => {
+    if (!(await ask({ title: "Sign out?", text: "Everything stays on this device. Changes you make here won't reach your account until you sign in again.", ok: "Sign out" }))) return;
+    await signOut();
+    acctMsg("Signed out.");
+    renderData();
+  };
+  $("#acct-delete").onclick = async () => {
+    if (!(await ask({ title: "Delete your account?", text: "Your account, your email address and every game and bit of progress stored with it are deleted from the server. This device keeps its own copy. This can't be undone.", ok: "Delete my account", danger: true }))) return;
+    try {
+      await deleteAccount();
+      acctMsg("Your account and everything stored with it are deleted.");
+    } catch (err) {
+      acctMsg(`Couldn't delete it: ${err.message}`, true);
+    }
+    renderData();
+  };
+
+  // back from the emailed link, or after a sync reloaded the page
+  {
+    const r = takeLinkResult();
+    if (r === "signed-in") syncNow().then((s) => !s.error && acctMsg("You're signed in. This device is now synced with your account."));
+    else if (r) acctMsg(r, true);
+    if (sessionStorage.getItem("atlas-synced")) {
+      sessionStorage.removeItem("atlas-synced");
+      acctMsg("Synced with your account.");
+    }
+  }
+  /** On opening the app and coming back to it: fetch what other devices changed. */
+  let lastPull = 0;
+  function pullIfStale() {
+    if (!syncStatus().signedIn || Date.now() - lastPull < 2 * 60 * 1000) return;
+    lastPull = Date.now();
+    // replace the page's data only where nothing is in progress: on Home and Stats
+    sync({ choose: chooseSide }).then(({ changed }) => {
+      if (!changed) return;
+      if (["home", "stats"].includes(document.body.dataset.mode)) {
+        sessionStorage.setItem("atlas-synced", "1");
+        location.reload();
+      } else toast("Synced with your account. Some pages update next time you open them.", 3500);
+    });
+  }
+
   $("#pr-export").onclick = () => {
     const games = listGames();
     if (!games.length) return toast("No games to download yet.");
@@ -449,6 +554,7 @@ export function createStats(ctx) {
       renderAuto();
     },
     autoCheck,
+    pullIfStale,
     onPageChange,
     exit() {},
   };

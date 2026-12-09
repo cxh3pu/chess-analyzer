@@ -381,6 +381,10 @@ addEventListener("offline", () => toast("You're offline. Everything except onlin
 
 // Automatic import of your online games (Stats → Games): on start, every 30 minutes, and when the connection or the app comes back
 setTimeout(() => modes.stats.autoCheck(), 4000);
+// signed in: fetch what other devices changed on opening and on coming back to the app
+setTimeout(() => modes.stats.pullIfStale(), 1500);
+addEventListener("online", () => modes.stats.pullIfStale());
+document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && modes.stats.pullIfStale());
 setInterval(() => modes.stats.autoCheck(), 5 * 60 * 1000);
 addEventListener("online", () => modes.stats.autoCheck());
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && modes.stats.autoCheck());
