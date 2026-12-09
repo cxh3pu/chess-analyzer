@@ -81,7 +81,7 @@ export function createReview(ctx) {
     const pct = (res) => (res.lines[0] ? winPct(res.lines[0]) : 50);
     const mover = m.color;
     const loss = mover === "w" ? pct(best) - pct(mine) : pct(mine) - pct(best);
-    if (loss < 6) return solved(m.san, false);
+    if (loss < 6) return solved(m.san, false, uci);
     tries++;
     play("bad");
     board.shake?.();
@@ -91,11 +91,20 @@ export function createReview(ctx) {
     status(`<span class="tag-mistake">${m.san} isn't good enough</span>. Try again.${tries >= 2 ? ` <span class="muted">Hint: the piece on ${card.best.slice(0, 2)}.</span>` : ""}`);
   }
 
-  function solved(san, exact) {
+  function solved(san, exact, uci = null) {
     state = "done";
     play("good");
     const first = tries === 0;
     let msg = `<span class="tag-best">${san}: ${exact ? "the best move." : "that works too."}</span>`;
+    if (!exact && uci) {
+      // a close alternative still shows the best move: back to the position, best move bright, yours faint
+      board.setPosition(card.fen, { check: checkSquare(new Chess(card.fen)) });
+      board.setArrows([
+        { from: card.best.slice(0, 2), to: card.best.slice(2, 4) },
+        { from: uci.slice(0, 2), to: uci.slice(2, 4), cls: "alt", width: 0.12, opacity: 0.75 },
+      ]);
+      msg += ` The best move was <b>${escapeHtml(uciToSan(card.fen, card.best))}</b>, the bright arrow. Yours is the faint one.`;
+    }
     if (!practice) {
       const c = answer(card.id, first);
       if (first && c) msg += ` <span class="muted">${c.box >= MASTERED ? "Mastered. " : ""}Next time: in ${INTERVALS[c.box]} day${INTERVALS[c.box] === 1 ? "" : "s"}.</span>`;

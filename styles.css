@@ -239,6 +239,9 @@ body[data-mode="analysis"] .flip-btn span { display: none; }
 .arrows polygon { fill: var(--arrow); }
 .arrows .user line, .arrows circle.user { stroke: #e2861b; }
 .arrows .user polygon { fill: #e2861b; }
+/* a close alternative you played, beside the best move */
+.arrows .alt line { stroke: #9fb3c8; }
+.arrows .alt polygon { fill: #9fb3c8; }
 
 .promotion { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: rgb(0 0 0 / .45); }
 .promotion .choices { display: flex; gap: 6px; background: var(--panel); padding: 10px; border-radius: var(--r-lg); }

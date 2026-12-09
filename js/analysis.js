@@ -639,6 +639,7 @@ export function createAnalysis(ctx) {
     drill.tries = 0;
     drill.locked = false;
     drill.revealed = false;
+    drill.alt = null;
     const chess = new Chess(drill.fen);
     board.setOrientation(chess.turn());
     board.setPosition(drill.fen, { lastMove: node.parent.move ? node.parent.move : null, check: checkSquare(chess) });
@@ -722,7 +723,7 @@ export function createAnalysis(ctx) {
     // and it has to beat the move that was played (which may have been nearly best already)
     const [pb, pa] = scoreSwing(node);
     const better = scoreLoss <= 30 || scoreLoss < pb - pa - 20;
-    if (chess.isCheckmate() || (loss < 7 && better && (scoreLoss < 100 || scoreAfter >= 500))) return drillSolved(m.san, false);
+    if (chess.isCheckmate() || (loss < 7 && better && (scoreLoss < 100 || scoreAfter >= 500))) return drillSolved(m.san, false, uci);
     drill.tries++;
     drill.locked = false;
     play("bad");
@@ -736,11 +737,12 @@ export function createAnalysis(ctx) {
     if (drill.tries >= 2) board.setMarks({ [best.slice(0, 2)]: "hint" });
   }
 
-  function drillSolved(san, exact) {
+  function drillSolved(san, exact, uci = null) {
     play("good");
     updateProgress((p) => p.mistakes.fixed++);
     drill.found++;
-    reveal(`<p><span class="tag-best">${san}: ${exact ? "the best move." : "that works too."}</span></p>`);
+    drill.alt = exact ? null : uci;
+    reveal(`<p><span class="tag-best">${san}: ${exact ? "the best move." : "that works too."}</span>${drill.alt ? ` <span class="muted">The best move is the bright arrow, yours the faint one.</span>` : ""}</p>`);
   }
 
   /** Shows the best move, the line that follows, and what went wrong with yours. */
@@ -752,7 +754,10 @@ export function createAnalysis(ctx) {
     const chess = new Chess(drill.fen);
     board.setPosition(drill.fen, { lastMove: node.parent.move ?? null, check: checkSquare(chess) });
     board.setMarks({});
-    board.setArrows([{ from: best.slice(0, 2), to: best.slice(2, 4) }]);
+    board.setArrows([
+      { from: best.slice(0, 2), to: best.slice(2, 4) },
+      ...(drill.alt ? [{ from: drill.alt.slice(0, 2), to: drill.alt.slice(2, 4), cls: "alt", width: 0.12, opacity: 0.75 }] : []),
+    ]);
     const why = errorReason(node);
     const body = (line) =>
       `${lead}${pointNote(node)}
