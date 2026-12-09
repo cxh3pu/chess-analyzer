@@ -43,6 +43,8 @@ export function createAnalysis(ctx) {
   let reportColor = null; // whose play the game report is about (you, in games vs the computer)
   let savedOnEnd = false;
   let drill = null; // guided review state
+  let trial = null; // "try it out" from the guided review: { resume, node, side, start, which, replies, last, pending, grade }
+  const partial = new Map(); // fen → the engine's latest line while a search is still running
   let gameClocks = null; // seconds left after each move, for imported games that had a clock
   let reviewFor = null; // which side the report and guided review look at; null = yours (or White on a free board)
   const ERR_TAGS = ["blunder", "miss", "mistake", "inaccuracy"];
@@ -152,6 +154,14 @@ export function createAnalysis(ctx) {
     const node = tree.play(current, move);
     if (!node) return;
     if (mode === "play" && wasTip && tree.isMainline(node)) clockMoved(node.move.color);
+    if (trial) {
+      if (node.move.color === trial.side) {
+        trial.last = null;
+        trial.grade = node;
+      }
+      trial.pending = node;
+      return goTo(node, true);
+    }
     goTo(node, true);
     maybeAutoReply(node);
   }
@@ -163,7 +173,7 @@ export function createAnalysis(ctx) {
   }
 
   function maybeAutoReply(node) {
-    if (!autoReply || !engineOn || !engineVisible() || reviewing || thinking) return;
+    if (trial || !autoReply || !engineOn || !engineVisible() || reviewing || thinking) return;
     if (mode === "play" && gameInProgress() && tree.isMainline(node)) return;
     if (termOf(node)) return;
     engine.run(node.fen, { movetime: 800 }).then((res) => {
@@ -262,6 +272,7 @@ export function createAnalysis(ctx) {
       return;
     }
     if (thinking || reviewing) return;
+    if (trial && trial.replies && trial.pending === current && turnOf(current.fen) !== trial.side && !termOf(current)) return trialReply(current);
     analyseCurrent();
   }
 
@@ -284,10 +295,15 @@ export function createAnalysis(ctx) {
     const legal = new Chess(node.fen).moves().length;
     engine
       .run(node.fen, { depth: settings().depth, multipv: settings().lines }, (lines, depth) => {
+        if (lines[0]) partial.set(node.fen, lines[0]);
         if (current === node && active && !drill) showLines(node, { lines, depth });
       })
       .then((res) => {
         if (res.cancelled || !res.lines.length) return;
+        if (trial?.grade === node) {
+          gradeTrial(node, res.lines[0]);
+          renderTrial();
+        }
         const entry = { lines: res.lines, best: res.best, depth: settings().depth, legal };
         cache.set(node.fen, entry);
         if (!reviewed) node.eval = res.lines[0];
@@ -380,6 +396,7 @@ export function createAnalysis(ctx) {
     reviewing = true;
     reviewed = false;
     drill = null;
+    trial = null;
     engine.stop();
     const line = tree.mainline();
     for (const n of line) n.tag = null;
@@ -741,7 +758,7 @@ export function createAnalysis(ctx) {
       `${lead}${pointNote(node)}
       <p>Best was <b>${uciToSan(drill.fen, best)}</b>.${line ? ` The line: <span class="pv">${line}</span>` : ""}</p>
       ${why ? `<p><b>${node.move.san}</b> ${{ blunder: "was a blunder", miss: "was a miss", mistake: "was a mistake", inaccuracy: "was an inaccuracy" }[node.tag] ?? "could have been better"}. ${why}</p>` : ""}
-      <p><button class="btn small" data-drill="see">See it in the game</button></p>`;
+      <div class="row"><button class="btn small primary" data-drill="try-best">Play the best move out</button><button class="btn small" data-drill="try-mine">Play my move out</button><button class="btn small" data-drill="see">See it in the game</button></div>`;
     const pv = node.parent.eval?.pv;
     if (pv?.length > 1) return renderDrill(body(pvToSan(drill.fen, pv, 8)));
     renderDrill(body(`<span class="muted">working it out…</span>`));
@@ -784,6 +801,8 @@ export function createAnalysis(ctx) {
       setReviewSide(drill.side === "w" ? "b" : "w");
       return startDrill(all);
     }
+    if (what === "try-best") return startTrial("best");
+    if (what === "try-mine") return startTrial("mine");
     if (what === "see") {
       const node = drill.list[drill.i];
       stopDrill();
@@ -1083,13 +1102,13 @@ export function createAnalysis(ctx) {
     for (const b of document.querySelectorAll("#board-tools [data-playfrom]")) b.disabled = !!termOf(current);
     renderCrumb();
     $("#reply-state").textContent = autoReply ? "on" : "off";
-    $("#btn-review").hidden = !hasMoves || inProgress || reviewing || !!drill;
+    $("#btn-review").hidden = !hasMoves || inProgress || reviewing || !!drill || !!trial;
     $("#btn-review").textContent = reviewed ? "Review again" : "Review this game";
     $("#review-box").hidden = !(reviewing || reviewed);
     const toLook = reviewed ? mistakeNodes().length : 0;
-    $("#btn-mistakes").hidden = !reviewed || !!drill;
+    $("#btn-mistakes").hidden = !reviewed || !!drill || !!trial;
     $("#btn-mistakes").textContent = `Guided review of every one of ${whose(reviewSide())} moves`;
-    $("#btn-mistakes-only").hidden = !reviewed || !!drill || !toLook;
+    $("#btn-mistakes-only").hidden = !reviewed || !!drill || !!trial || !toLook;
     $("#btn-mistakes-only").textContent = `Only the ${toLook} to improve`;
     $("#variation-tools").hidden = tree.isMainline(current) || !!drill;
     $("#nav-back").disabled = $("#nav-start").disabled = !current.parent || !!drill;
@@ -1100,7 +1119,139 @@ export function createAnalysis(ctx) {
     if (reviewed) renderSummary();
     renderVerdict();
     if (!drill) $("#mistake-drill").hidden = true;
+    renderTrial();
   }
+
+  // ---------------------------------------------------------------- try it out (from the guided review)
+  // Play a position out from the best move (or from your own move) to see the reply and answer it.
+  // The engine plays the other side with its best reply, or you play it yourself to test the reply
+  // you had in mind. Each of your moves is graded against the engine.
+
+  function startTrial(which) {
+    const node = drill.list[drill.i];
+    const resume = drill;
+    engine.stop();
+    drill = null;
+    board.setMarks({});
+    board.setArrows([]);
+    $("#mistake-drill").hidden = true;
+    const start = which === "best" ? tree.play(node.parent, uciToMove(node.parent.best)) : node;
+    trial = { resume, node, side: node.move.color, start, which, replies: true, last: null, pending: start, grade: null, thinking: false };
+    board.setOrientation(trial.side);
+    goTo(start, true);
+    if (matchMedia("(max-width: 900px)").matches) scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function endTrial() {
+    const t = trial;
+    trial = null;
+    engine.stop();
+    $("#trial-card").hidden = true;
+    if (!t) return refresh();
+    // back to the same position in the guided review, with its answer showing
+    drill = t.resume;
+    const { seen, good } = drill;
+    loadDrillPosition();
+    Object.assign(drill, { seen, good });
+    if (!drill.revealed) reveal();
+    renderPanels();
+  }
+
+  /** The engine's best reply for the other side, from a position you just moved into. */
+  function trialReply(node) {
+    const t = trial;
+    t.pending = null;
+    t.thinking = true;
+    renderTrial();
+    engine.run(node.fen, { movetime: 1500 }).then((res) => {
+      if (trial !== t) return;
+      t.thinking = false;
+      if (res.cancelled || !active) return renderTrial();
+      if (t.grade === node && res.lines[0]) gradeTrial(node, res.lines[0]);
+      if (!res.best || current !== node) return renderTrial();
+      goTo(tree.play(node, uciToMove(res.best)), true);
+    });
+  }
+
+  /** How much your move gave away, from the score before it and the engine's line after it. */
+  function gradeTrial(node, after) {
+    trial.grade = null;
+    const sign = trial.side === "w" ? 1 : -1;
+    const prev = cache.get(node.parent.fen);
+    const before = prev?.lines[0] ?? partial.get(node.parent.fen) ?? node.parent.eval;
+    if (!before) return;
+    const loss = Math.max(0, (evalScore(before) - evalScore(after)) * sign);
+    const best = prev?.best ?? node.parent.best;
+    const bestSan = best && best !== node.uci ? uciToSan(node.parent.fen, best) : null;
+    const [cls, word] =
+      loss <= 25 || !bestSan ? ["best", "as good as the engine's choice"]
+      : loss <= 70 ? ["good", `good. ${bestSan} was a little better`]
+      : loss <= 180 ? ["inaccuracy", `inaccurate. ${bestSan} was better`]
+      : ["mistake", `a mistake. ${bestSan} was much better`];
+    trial.last = { san: node.move.san, cls, word, score: formatEval(after) };
+  }
+
+  function renderTrial() {
+    const el = $("#trial-card");
+    el.hidden = !trial;
+    if (!trial) return;
+    const you = colorName(trial.side);
+    const them = colorName(trial.side === "w" ? "b" : "w");
+    const over = termOf(current);
+    const msg = over
+      ? `${over.text}.`
+      : trial.thinking ? `${them} is thinking…`
+      : turnOf(current.fen) === trial.side ? `Your move as ${you}.`
+      : trial.replies ? `${them} to move.`
+      : `Play ${them}'s reply yourself: the move you expected, or the one that worries you.`;
+    const san = trial.which === "best" ? uciToSan(trial.node.parent.fen, trial.node.parent.best) : trial.node.move.san;
+    const last = trial.last
+      ? `<p class="trial-grade"><span class="tag-${trial.last.cls}">${escapeHtml(trial.last.san)}: ${escapeHtml(trial.last.word)}.</span> <span class="muted">Score ${trial.last.score}.</span></p>`
+      : "";
+    el.innerHTML = `
+      <div class="drill-head"><b>Try it out: ${trial.which === "best" ? "the best move" : "your move"}, ${escapeHtml(san)}</b><span class="muted small">you play ${you}</span></div>
+      <p class="muted small">${trial.replies
+        ? `The engine answers with ${them}'s strongest reply. To test a reply you had in mind, play ${them} yourself.`
+        : `You play both sides. Make the ${them} move you expected, then find the answer as ${you}.`}</p>
+      ${last}
+      <p>${msg}</p>
+      <div class="row">
+        <button class="btn small" data-trial="replies">${trial.replies ? `I'll play ${them}` : `Engine plays ${them}`}</button>
+        <button class="btn small" data-trial="undo"${current === trial.start ? " disabled" : ""}>Take back</button>
+        <button class="btn small" data-trial="restart">Start again</button>
+        <button class="btn small primary" data-trial="back">Back to the review</button>
+      </div>`;
+  }
+
+  function trialAction(what) {
+    if (!trial) return;
+    if (what === "back") return endTrial();
+    if (what === "restart") {
+      engine.stop();
+      trial.thinking = false;
+      trial.last = null;
+      trial.pending = trial.start;
+      return goTo(trial.start);
+    }
+    if (what === "undo") {
+      // back to the last position where it was your move
+      engine.stop();
+      trial.thinking = false;
+      let n = current.parent;
+      while (n && n !== trial.start && turnOf(n.fen) !== trial.side) n = n.parent;
+      trial.last = null;
+      trial.pending = n ?? trial.start; // if it's the other side's move there, the engine answers again
+      return goTo(n ?? trial.start);
+    }
+    if (what === "replies") {
+      trial.replies = !trial.replies;
+      if (trial.replies) trial.pending = current;
+      else engine.stop();
+      trial.thinking = false;
+      return refresh();
+    }
+  }
+
 
   // ---------------------------------------------------------------- games
 
@@ -1119,6 +1270,7 @@ export function createAnalysis(ctx) {
     gameId = null;
     savedOnEnd = false;
     drill = null;
+    trial = null;
     reviewFor = null;
     board.setMarks({});
   }
@@ -1285,6 +1437,10 @@ export function createAnalysis(ctx) {
     $("#mistake-drill").addEventListener("click", (e) => {
       const b = e.target.closest("[data-drill]");
       if (b) drillAction(b.dataset.drill);
+    });
+    $("#trial-card").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-trial]");
+      if (b && !b.disabled) trialAction(b.dataset.trial);
     });
     $("#btn-promote").onclick = () => {
       tree.promote(current);
