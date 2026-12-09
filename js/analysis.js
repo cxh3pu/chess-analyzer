@@ -1104,7 +1104,7 @@ export function createAnalysis(ctx) {
       b.classList.toggle("on", b.dataset.view === board.orientation);
       b.setAttribute("aria-pressed", String(b.dataset.view === board.orientation));
     }
-    for (const b of document.querySelectorAll("#board-tools [data-playfrom]")) b.disabled = !!termOf(current);
+    for (const b of document.querySelectorAll("#board-tools [data-playfrom], #board-tools [data-gamefrom]")) b.disabled = !!termOf(current);
     renderCrumb();
     $("#reply-state").textContent = autoReply ? "on" : "off";
     $("#btn-review").hidden = !hasMoves || inProgress || reviewing || !!drill || !!trial;
@@ -1490,6 +1490,14 @@ export function createAnalysis(ctx) {
       refresh();
     });
     $("#board-tools").addEventListener("click", (e) => {
+      const g = e.target.closest("[data-gamefrom]");
+      if (g) {
+        // a proper game from this position, at your computer level, reviewed at the end like any other
+        const fen = current.fen;
+        const color = g.dataset.gamefrom;
+        newGame({ newMode: "play", color, fen, tc: "none" });
+        return toast(`You play ${colorName(color)} from here${turnOf(fen) === color ? "" : ". The computer moves first"}`);
+      }
       const b = e.target.closest("[data-playfrom]");
       if (!b) return;
       startTrialHere(b.dataset.playfrom);
