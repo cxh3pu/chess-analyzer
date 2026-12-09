@@ -62,6 +62,66 @@ export function courseProgress(id) {
   return { total: c.lines.length, started: states.filter((s) => s !== "new").length, practised: states.filter((s) => s === "practised" || s === "mastered").length };
 }
 
+// ------------------------------------------------------------------ my repertoire
+// One course per slot: what you play as White, and your answer to each first move as Black.
+// Slots are the course groups (white, e4, d4, flank).
+
+export function getRepertoire() {
+  return getProgress().openings.repertoire ?? {};
+}
+
+function setRepertoire(slot, id) {
+  updateProgress((p) => {
+    p.openings.repertoire ??= {};
+    if (id) p.openings.repertoire[slot] = id;
+    else delete p.openings.repertoire[slot];
+  });
+}
+
+const inRepertoire = (id) => Object.values(getRepertoire()).includes(id);
+
+/** Your repertoire course for a game: as White, or as Black against White's first move. */
+export function repertoireCourse(you, firstSan) {
+  const rep = getRepertoire();
+  const slot = you === "w" ? "white" : firstSan === "e4" ? "e4" : firstSan === "d4" ? "d4" : "flank";
+  const c = COURSES.find((x) => x.id === rep[slot]);
+  return c ?? null;
+}
+
+/** Every position in a course's lines → the moves the course plays there (traps left out). */
+function bookOf(id) {
+  const c = course(id);
+  const map = new Map();
+  for (const l of c.built)
+    for (const p of l.plies) {
+      const key = p.fen.split(" ").slice(0, 4).join(" ");
+      if (!map.has(key)) map.set(key, new Set());
+      map.get(key).add(p.san);
+    }
+  return map;
+}
+
+/**
+ * Where a game left your repertoire. moves: the game's moves in SAN from the start.
+ * Returns null without a repertoire course for it, else { course, ply, label, by: "you" | "them" | null,
+ * played, expected }; by is null when the game followed the course to the end of its line.
+ */
+export function leftRepertoire(moves, you) {
+  if (!moves.length) return null;
+  const c = repertoireCourse(you, moves[0]);
+  if (!c) return null;
+  const book = bookOf(c.id);
+  const chess = new Chess();
+  const label = (i) => `${Math.floor(i / 2) + 1}${i % 2 ? "…" : "."}`;
+  for (const [i, san] of moves.entries()) {
+    const there = book.get(chess.fen().split(" ").slice(0, 4).join(" "));
+    if (!there) return { course: c, ply: i, label: label(i - 1), by: null };
+    if (!there.has(san)) return { course: c, ply: i, label: label(i), by: (i % 2 ? "b" : "w") === you ? "you" : "them", played: san, expected: [...there] };
+    chess.move(san);
+  }
+  return { course: c, ply: moves.length, label: label(moves.length - 1), by: null };
+}
+
 /** What your saved games say about your openings: by family and colour. */
 function gameGuidance() {
   const games = listGames().filter((g) => g.you && g.opening);
@@ -111,22 +171,45 @@ export function createCourses(ctx, { root, onLines }) {
       })
       .join("");
     const facing = g.topFirst && g.blackGames >= 3
-      ? `<p class="small">As Black you mostly face <b>1.${escapeHtml(g.topFirst[0])}</b> (${g.topFirst[1]} of ${g.blackGames} games). ${g.topFirst[0] === "e4" ? "Start with the Caro-Kann." : g.topFirst[0] === "d4" ? "Start with the Queen's Gambit Declined." : ""}</p>`
+      ? `<p class="small">As Black you mostly face <b>1.${escapeHtml(g.topFirst[0])}</b> (${g.topFirst[1]} of ${g.blackGames} games). ${g.topFirst[0] === "e4" ? "Start with the Caro-Kann." : g.topFirst[0] === "d4" ? "Start with the Queen's Gambit Declined." : "Start with the course against 1.c4, 1.Nf3 and 1.g3."}</p>`
       : "";
+    const rep = getRepertoire();
+    const repRows = GROUPS.map((gr) => {
+      const opts = COURSES.filter((c) => c.group === gr.id)
+        .map((c) => `<option value="${c.id}"${rep[gr.id] === c.id ? " selected" : ""}>${escapeHtml(c.name)}</option>`)
+        .join("");
+      const c = COURSES.find((x) => x.id === rep[gr.id]);
+      let next = "";
+      if (c) {
+        const states = c.lines.map((_, i) => lineState(c.id, i));
+        const dueAt = states.findIndex((s) => s.due);
+        const newAt = states.findIndex((s) => s.state === "new");
+        const learnt = states.findIndex((s) => s.state === "learned");
+        next = dueAt >= 0 ? `<button class="btn small primary" data-practise="${c.id}:${dueAt}">Practise: ${escapeHtml(c.lines[dueAt].name)}</button>`
+          : learnt >= 0 ? `<button class="btn small" data-practise="${c.id}:${learnt}">Practise: ${escapeHtml(c.lines[learnt].name)}</button>`
+          : newAt >= 0 ? `<button class="btn small" data-learnc="${c.id}:${newAt}">Learn next: ${escapeHtml(c.lines[newAt].name)}</button>`
+          : `<span class="muted small">Every line practised. They come back when they're due.</span>`;
+      }
+      return `<div class="rep-row"><label class="stack">${gr.name}<select data-rep="${gr.id}"><option value="">Not chosen</option>${opts}</select></label><div class="rep-next">${next}</div></div>`;
+    }).join("");
+    const repBox = `<article class="card"><div class="card-head"><h3>My repertoire</h3></div>
+      <p class="muted small">Pick one opening as White and one answer to each first move as Black. Their lines come first in your practice, and each game review says where you left them.</p>
+      <div class="rep-list">${repRows}</div></article>`;
+    due.sort((a, b) => inRepertoire(b.course.id) - inRepertoire(a.course.id));
     const guide = g.rows.length
       ? `<p class="muted small">From your ${g.games} saved games. A low score in an opening you play often is the best place to start.</p>${facing}<div class="guide-list">${yourRows}</div>`
       : `<p class="small">New to openings? Learn one opening for each colour, not ten. A good start: the <b>Italian Game</b> as White, the <b>Caro-Kann</b> against 1.e4 and the <b>Queen's Gambit Declined</b> against 1.d4.</p>
          <p class="muted small">Import your games (Stats → My games) and this box will point at the openings that cost you the most.</p>`;
     const dueBox = due.length
       ? `<article class="card"><div class="card-head"><h3>Due today</h3><span class="muted small">${due.length} line${due.length === 1 ? "" : "s"}</span></div>
-          <div class="guide-list">${due.map((d) => `<div class="guide-row"><div><b>${escapeHtml(d.line.name)}</b><span class="muted small">${escapeHtml(d.course.name)}</span></div><button class="btn small primary" data-practise="${d.course.id}:${d.i}">Practise</button></div>`).join("")}</div></article>`
+          <div class="guide-list">${due.map((d) => `<div class="guide-row"><div><b>${escapeHtml(d.line.name)}</b><span class="muted small">${escapeHtml(d.course.name)}${inRepertoire(d.course.id) ? " · in your repertoire" : ""}</span></div><button class="btn small primary" data-practise="${d.course.id}:${d.i}">Practise</button></div>`).join("")}</div></article>`
       : "";
     const groups = GROUPS.map(
       (gr) => `<h4 class="group-title">${gr.name}</h4><div class="course-grid">${COURSES.filter((c) => c.group === gr.id)
         .map((c) => {
           const p = courseProgress(c.id);
           return `<button class="course-card" data-course="${c.id}">
-            <span class="course-top"><b>${escapeHtml(c.name)}</b><span class="chip">${c.level}</span></span>
+            <span class="course-top"><b>${escapeHtml(c.name)}</b><span class="chip">${inRepertoire(c.id) ? "In your repertoire" : c.level}</span></span>
             <span class="muted small">${escapeHtml(c.tagline)}</span>
             <span class="course-meter"><i style="width:${(p.practised / p.total) * 100}%"></i></span>
             <span class="muted small">${p.practised} of ${p.total} lines practised</span>
@@ -136,6 +219,7 @@ export function createCourses(ctx, { root, onLines }) {
     ).join("");
     el().innerHTML = `
       <article class="card"><div class="card-head"><h3>Where to start</h3></div>${guide}</article>
+      ${repBox}
       ${dueBox}
       <article class="card">
         <div class="card-head"><h3>Courses</h3><span class="muted small">${COURSES.length} openings, each move explained</span></div>
@@ -166,6 +250,9 @@ export function createCourses(ctx, { root, onLines }) {
         <div class="card-head"><h3>${escapeHtml(c.name)}</h3><span class="chip">${c.level} · you play ${colorName(c.side)}</span></div>
         <p class="small">${escapeHtml(c.tagline)}</p>
         <p class="muted small">${escapeHtml(c.suits)}</p>
+        <div class="row">${getRepertoire()[c.group] === c.id
+          ? `<span class="chip">In your repertoire</span><button class="btn small" data-repset="${c.group}:">Remove it</button>`
+          : `<button class="btn small primary" data-repset="${c.group}:${c.id}">Add to my repertoire</button>`}</div>
       </article>
       <article class="card"><div class="card-head"><h3>The ideas</h3></div><ul class="ideas">${c.ideas.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ul>
         <div class="card-head"><h3>Avoid</h3></div><ul class="ideas avoid">${c.avoid.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ul></article>
@@ -381,6 +468,17 @@ export function createCourses(ctx, { root, onLines }) {
     const t = e.target.closest("button");
     if (!t) return;
     if (t.dataset.course) return openCourse(t.dataset.course);
+    if (t.dataset.repset != null) {
+      const [slot, cid] = t.dataset.repset.split(":");
+      const was = COURSES.find((x) => x.id === getRepertoire()[slot]);
+      setRepertoire(slot, cid);
+      if (cid && was && was.id !== cid) toast(`${course(cid).name} replaces ${was.name} in your repertoire.`);
+      return openCourse(view.id);
+    }
+    if (t.dataset.learnc) {
+      const [cid, i] = t.dataset.learnc.split(":");
+      return startLesson(cid, Number(i), "learn");
+    }
     if (t.dataset.lines) return onLines(t.dataset.lines, t.dataset.side);
     if (t.dataset.practise) {
       const [id, i] = t.dataset.practise.split(":");
@@ -413,6 +511,13 @@ export function createCourses(ctx, { root, onLines }) {
     }
     if (l === "playon") return ctx.switchMode("analysis", { fen: lesson.chess.fen(), play: true, color: lesson.c.side });
     if (l === "board") return ctx.switchMode("analysis", { pgn: lesson.chess.pgn(), orientation: lesson.c.side });
+  });
+
+  $(root).addEventListener("change", (e) => {
+    const s = e.target.closest("[data-rep]");
+    if (!s) return;
+    setRepertoire(s.dataset.rep, s.value);
+    renderList();
   });
 
   return {

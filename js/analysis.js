@@ -13,6 +13,7 @@ import { rivalBot, rivalMove, recordRivalResult, rivalReviewed } from "./rival.j
 import { play, playMove } from "./sound.js";
 import { botFace } from "./faces.js";
 import { courseFor } from "./courses-data.js";
+import { leftRepertoire } from "./courses.js";
 import {
   $, colorName, turnOf, uciToMove, moveToUci, checkSquare, winPct, evalScore, formatEval, pvToSan, uciToSan,
   resolveMove, isPromoOpen, legalDests, loadOpenings, openingAt, toast, download, escapeHtml,
@@ -523,6 +524,22 @@ export function createAnalysis(ctx) {
     refresh();
   }
 
+  /** In the report: where your game left your repertoire (Learn → Openings → My repertoire). */
+  function repNote(line, side, you) {
+    if (!you) return "";
+    const r = leftRepertoire(line.slice(1).map((n) => n.move.san), side);
+    if (!r) return "";
+    const name = `<b>${escapeHtml(r.course.name)}</b>`;
+    const btn = `<button class="btn small" data-course="${r.course.id}">Practise it</button>`;
+    const text =
+      r.by === "you"
+        ? `You left your ${name} at <b>${r.label} ${escapeHtml(r.played)}</b>. Your repertoire plays ${r.expected.map((s) => `<b>${escapeHtml(s)}</b>`).join(" or ")}.`
+        : r.by === "them"
+          ? `Your opponent left your ${name} at <b>${r.label} ${escapeHtml(r.played)}</b>, a move the course doesn't cover. From there you were on your own.`
+          : `You followed your ${name} to the end of its line, up to ${r.label}`;
+    return `<div class="rep-note${r.by === "you" ? " off" : ""}"><span>${text}${r.by ? "" : "."}</span>${r.by === "you" ? btn : ""}</div>`;
+  }
+
   /** Engine score for the side that moved (mate counts as 10000), before and after the move. */
   function scoreSwing(n) {
     const s = (e) => evalScore(e) * (n.move.color === "w" ? 1 : -1);
@@ -884,6 +901,7 @@ export function createAnalysis(ctx) {
         ${t.bad.map((x) => `<li class="bad">${x}</li>`).join("")}
         ${!t.good.length && !t.bad.length ? `<li>A steady game with no big swings.</li>` : ""}
       </ul>
+      ${repNote(line, side, you)}
       ${pts.turn ? `<div class="where"><b>Where it went wrong${you ? "" : ` for ${colorName(side)}`}</b>
         ${pts.began ? `<button data-node="${pts.began.id}"><span class="muted small">Started to slip</span><span class="tag-${pts.began.tag ?? "inaccuracy"}">${moveLabel(pts.began)}</span></button>` : ""}
         <button data-node="${pts.turn.id}"><span class="muted small">The game turned</span><span class="tag-${pts.turn.tag ?? "mistake"}">${moveLabel(pts.turn)}</span></button></div>` : ""}
@@ -899,6 +917,7 @@ export function createAnalysis(ctx) {
     $("#btn-guided-all").onclick = () => startDrill(true);
     el.querySelectorAll("[data-side]").forEach((b) => (b.onclick = () => setReviewSide(b.dataset.side)));
     el.querySelectorAll("[data-node]").forEach((b) => (b.onclick = () => goTo(findNode(Number(b.dataset.node)))));
+    el.querySelectorAll(".rep-note [data-course]").forEach((b) => (b.onclick = () => ctx.switchMode("openings", { course: b.dataset.course })));
   }
 
   // ---------------------------------------------------------------- rendering

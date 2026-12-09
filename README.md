@@ -33,9 +33,12 @@ study, one skill drill — with a day streak and a four-week calendar. Below it:
 bot**, **Play a friend**, resume a game, and see your latest numbers and games.
 
 ### Your Rival
-**Play → ⋯ → Your Rival** (or **Your Rival** on Home). It first measures how strong you are: a 12-position
-tactics test that gets harder when you're right and easier when you're wrong, combined with how well you play in
-your reviewed games. Then it always plays a bit above you — and picks the moves that are hardest for *you*: forcing
+**Play → ⋯ → Your Rival** (or **Your Rival** on Home). It first measures how strong you are with a four-part
+test of 17 positions: tactics, defence (one natural move loses: play a safe one), openings and strategy (calm
+positions with no tactic, scored on how much your move gives away). Each part gets harder when you're right and
+easier when you're wrong. The **strength profile** puts that together with your reviewed games (how you play the
+opening, middlegame and endgame, your endgame lessons, and your results) as six ratings, marks your weakest part with
+a link to train it, and the Rival aims at it. Real games count most in the overall number. Then it always plays a bit above you — and picks the moves that are hardest for *you*: forcing
 moves and kingside pressure, keeping the tension, and steering towards your weakest phase (it trades into endgames
 if those are your weak spot, takes you out of book early if it's openings). Win and it pushes harder; lose and it
 eases off, so you're always at the edge. Your strength (with a ± that shrinks as you play) and a chart of it over
@@ -72,6 +75,7 @@ a relay. Set one up once with a free Cloudflare account — see [`turn-worker/RE
 | Get a report on your game | It's automatic: when a game against the computer ends it's reviewed and a **Game report** shows accuracy, a "played like" rating estimate, accuracy per phase (opening / middlegame / endgame), what went well, what didn't, and the key moments to look at |
 | Premove | While the computer thinks, move your piece anyway — it's highlighted blue and played the moment it's your turn (if still legal). Tap an empty square to cancel |
 | Get help while playing | Settings → *Engine help during play*. Off = engine hidden until the game ends; **Hint** still shows one move (it's counted) |
+| My repertoire | Learn → Openings: pick one opening as White and an answer to 1.e4, 1.d4 and 1.c4/1.Nf3 as Black. Their lines come first in your practice, the card shows the next line to learn or practise, and each game review says where you (or your opponent) left it |
 | Guided review | After a review, **Guided review** takes you through every move you played, in game order. Best moves and book moves are shown and you go on; for every other move you try to find a better one. **Only the ones to improve** skips the best moves and takes each inaccuracy, mistake, miss and blunder, plus moves that cost a pawn or more once the game was already won or lost (when winning chances hardly move, so the grade doesn't change). You try to find the better move, then see the best move, the line that follows and what went wrong with yours |
 | Stricter grades | **Settings → Analysis → Move grading**. *Atlas* (the default) calls a move an inaccuracy, mistake or blunder when it loses 10, 20 or 30% of your winning chances. *Chess.com-style* uses 5, 10 and 20%, so more moves are flagged, closer to what Chess.com shows. Accuracy is the same either way |
 | Misses | A **Miss** (pink ✗) is a move that let a chance go: your opponent's last move was a mistake or blunder that left you clearly better (60% or more), and your move gave a real part of it back. It counts with your mistakes in the report, the guided review and Learn → Mistakes. The live coach marks misses too: it compares your chances before the computer's reply with after it |
@@ -129,9 +133,10 @@ with each result. Pick a theme (48) and easier or harder puzzles.
 - Hint, Show solution, Retry, and Analyse any puzzle position.
 
 ### Learn
-**Openings** has two tabs. **Courses** teaches eight openings properly: the Italian Game, London System, Queen's
-Gambit and Ruy Lopez for White; the Caro-Kann and Sicilian Najdorf against 1.e4; the Queen's Gambit Declined and King's
-Indian against 1.d4. Each course has the main ideas, what to avoid, three or four lines and its traps. **Learn** steps
+**Openings** has two tabs. **Courses** teaches ten openings properly: the Italian Game, London System, Queen's
+Gambit and Ruy Lopez for White; the Caro-Kann, Sicilian Najdorf and 1...e5 (against the Italian, Ruy Lopez, Scotch
+and King's Gambit) against 1.e4; the Queen's Gambit Declined and King's Indian against 1.d4; and a set-up against
+1.c4, 1.Nf3 and 1.g3. Each course has the main ideas, what to avoid, three or four lines and its traps. **Learn** steps
 through a line with the reason for every move (an arrow shows the next one); **Practise** has you play your side from
 memory, with a clue after a wrong move and the piece highlighted after two. A clean run brings the line back in 1, 3,
 7, 14 and 30 days. *Where to start* reads your saved games and points at the openings you play most and score worst
