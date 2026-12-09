@@ -5,6 +5,8 @@ import { strengthReport } from "./report.js";
 import { bankStats, activityOn, streak, recentDays, dayKey } from "./bank.js";
 import { rivalBot } from "./rival.js";
 import { $, escapeHtml, ask } from "./util.js";
+import { status as syncStatus, sendLink, onSyncChange } from "./cloud.js";
+import { load, save } from "./store.js";
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -37,7 +39,38 @@ export function gameRow(g, { remove = false } = {}) {
 export function createHome(ctx, analysis) {
   const today = () => new Date().toDateString();
 
+  // ---------------------------------------------------------------- sign-in card
+  // shown until you sign in; "Not now" hides it for two weeks (the top bar's person icon still opens it)
+  function renderAccount() {
+    const until = load("hideSignIn", 0);
+    $("#home-acct").hidden = syncStatus().signedIn || Date.now() < until;
+  }
+  onSyncChange(() => document.body.dataset.mode === "home" && renderAccount());
+  $("#home-acct-later").onclick = () => {
+    save("hideSignIn", Date.now() + 14 * 86400000);
+    renderAccount();
+  };
+  $("#home-acct-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const email = $("#home-acct-email").value.trim();
+    const msg = $("#home-acct-msg");
+    if (!email) return;
+    $("#home-acct-send").disabled = true;
+    msg.className = "small";
+    msg.textContent = "Sending…";
+    try {
+      await sendLink(email);
+      msg.textContent = `Check ${email} for an email from Supabase Auth and tap the link in it on this device. It can take a minute; look in spam too.`;
+    } catch (err) {
+      msg.className = "small tag-mistake";
+      msg.textContent = /rate|too many|security purposes/i.test(err.message) ? "Too many sign-in emails were sent recently. Wait a few minutes and try again." : `Couldn't send the email: ${err.message}`;
+    } finally {
+      $("#home-acct-send").disabled = false;
+    }
+  };
+
   function render() {
+    renderAccount();
     const games = listGames();
     const p = getProgress();
     const pz = p.puzzle;

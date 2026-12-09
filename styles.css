@@ -112,7 +112,9 @@ input[type="text"], input[type="email"], textarea, select {
 input[type="text"]:focus, input[type="email"]:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
 @media (max-width: 760px) { input[type="text"], input[type="email"], textarea, select { font-size: 16px; } }
 /* account card: the email field takes the room, the button sits beside it (below on phones) */
-#acct-form { align-items: flex-end; }
+#acct-form, #home-acct-form { align-items: flex-end; }
+#home-acct { margin-bottom: var(--gap); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+#home-acct-msg:empty { display: none; }
 .acct-email { flex: 1 1 240px; }
 #acct-msg:empty { display: none; }
 select { width: auto; }
