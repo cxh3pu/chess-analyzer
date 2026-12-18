@@ -1,6 +1,7 @@
 // "Play & analyse": play the computer or move freely, try other moves,
 // review a game, practise your mistakes.
 
+import { papiCard, explainLine, compare, lineAfter, titleChip, myTitle } from "./papi.js";
 import { Chess, validateFen } from "../vendor/chess.js";
 import { GameTree } from "./tree.js";
 import { saveGame, getGame, updateProgress } from "./library.js";
@@ -256,7 +257,7 @@ export function createAnalysis(ctx) {
     const bottomColor = board.orientation;
     const topColor = bottomColor === "w" ? "b" : "w";
     for (const [el, c] of [[top, topColor], [bottom, bottomColor]]) {
-      el.textContent = `${c === playerColor ? "You" : "Computer"} · ${fmt(clock[c])}`;
+      el.innerHTML = `${c === playerColor ? `${titleChip(myTitle())} You` : "Computer"} · ${fmt(clock[c])}`;
       el.classList.toggle("running", clock.running === c);
       el.classList.toggle("low", clock[c] < 20000);
     }
@@ -312,8 +313,13 @@ export function createAnalysis(ctx) {
       });
   }
 
+  let papiFen = null; // the position GM Papi is talking about
   function showLines(node, data) {
     const el = $("#engine-lines");
+    if (papiFen && node.fen !== papiFen) {
+      papiFen = null;
+      $("#papi-box").innerHTML = "";
+    }
     const depthEl = $("#engine-depth");
     shownLines = [];
     if (!engineOn || !engineVisible()) {
@@ -339,6 +345,7 @@ export function createAnalysis(ctx) {
         (l, i) => `<div class="line" data-i="${i}" title="Click to play this move">
           <span class="score">${formatEval(l)}</span>
           <span class="pv">${pvToSan(node.fen, l.pv)}</span>
+          <button class="btn tiny why-line" data-i="${i}" title="${i ? `GM Papi: why the top move is better than this one` : `GM Papi: what this move does`}">Why?</button>
           <button class="btn tiny add-line" data-i="${i}" title="Add the whole line to your moves">+ line</button>
         </div>`,
       )
@@ -745,6 +752,17 @@ export function createAnalysis(ctx) {
     reveal(`<p><span class="tag-best">${san}: ${exact ? "the best move." : "that works too."}</span>${drill.alt ? ` <span class="muted">The best move is the bright arrow, yours the faint one.</span>` : ""}</p>`);
   }
 
+  /** GM Papi on why `best` beats the game move `mine` here, from the review's own lines. */
+  function papiAbout(fen, best, mine, node, fallback = null) {
+    const bestLine = node.parent.eval?.pv?.[0] === best ? node.parent.eval : fallback?.pv?.[0] === best ? fallback : null;
+    const mineLine = mine && node.eval?.pv ? lineAfter(mine, node.eval) : null;
+    try {
+      if (bestLine && mineLine && mine !== best) return papiCard(compare(fen, bestLine, mineLine), { title: "best move vs yours" });
+      if (bestLine) return papiCard(explainLine(fen, bestLine));
+    } catch {}
+    return "";
+  }
+
   /** Shows the best move, the line that follows, and what went wrong with yours. */
   async function reveal(lead = "") {
     const node = drill.list[drill.i];
@@ -759,16 +777,20 @@ export function createAnalysis(ctx) {
       ...(drill.alt ? [{ from: drill.alt.slice(0, 2), to: drill.alt.slice(2, 4), cls: "alt", width: 0.12, opacity: 0.75 }] : []),
     ]);
     const why = errorReason(node);
+    const mine = node.move ? node.move.from + node.move.to + (node.move.promotion ?? "") : null;
+    let papi = papiAbout(drill.fen, best, mine, node);
     const body = (line) =>
       `${lead}${pointNote(node)}
       <p>Best was <b>${uciToSan(drill.fen, best)}</b>.${line ? ` The line: <span class="pv">${line}</span>` : ""}</p>
       ${why ? `<p><b>${node.move.san}</b> ${{ blunder: "was a blunder", miss: "was a miss", mistake: "was a mistake", inaccuracy: "was an inaccuracy" }[node.tag] ?? "could have been better"}. ${why}</p>` : ""}
+      ${papi}
       <div class="row"><button class="btn small primary" data-drill="try-best">Play the best move out</button><button class="btn small" data-drill="try-mine">Play my move out</button><button class="btn small" data-drill="see">See it in the game</button></div>`;
     const pv = node.parent.eval?.pv;
     if (pv?.length > 1) return renderDrill(body(pvToSan(drill.fen, pv, 8)));
     renderDrill(body(`<span class="muted">working it out…</span>`));
     const res = await engine.run(drill.fen, { depth: 14 });
     if (!drill || drill.list[drill.i] !== node || res.cancelled) return;
+    if (!papi) papi = papiAbout(drill.fen, best, mine, node, res.lines[0]);
     renderDrill(body(res.lines[0]?.pv?.length ? pvToSan(drill.fen, res.lines[0].pv, 8) : ""));
   }
 
@@ -1527,6 +1549,18 @@ export function createAnalysis(ctx) {
     });
 
     $("#engine-lines").addEventListener("click", (e) => {
+      const why = e.target.closest(".why-line");
+      if (why) {
+        const i = Number(why.dataset.i);
+        const lines = shownLines.slice();
+        if (!lines[i]?.pv[0]) return;
+        papiFen = current.fen;
+        $("#papi-box").innerHTML =
+          i === 0 || !lines[0]?.pv[0]
+            ? papiCard(explainLine(current.fen, lines[i]))
+            : papiCard(compare(current.fen, lines[0], lines[i]));
+        return;
+      }
       const add = e.target.closest(".add-line");
       const line = shownLines[(add ?? e.target.closest(".line"))?.dataset.i];
       if (!line?.pv[0]) return;

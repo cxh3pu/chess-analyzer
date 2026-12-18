@@ -16,6 +16,7 @@ const FACES = {
   mila: { bg: "#2a3347", skin: "#f0c8a8", hair: "#e2c27a", style: "bun", shirt: "#556b8f", earrings: true },
   viktor: { bg: "#33302c", skin: "#e8c0a0", hair: "#9a9a9a", style: "receding", shirt: "#3a3a3a", glasses: true, beard: "moustache" },
   sasha: { bg: "#3d2229", skin: "#d9a37e", hair: "#2a1d18", style: "ponytail", shirt: "#7a2e3a" },
+  papi: { bg: "#3a2d14", skin: "#9a6646", hair: "#16100c", style: "short", shirt: "#1f2a3a", glasses: true, beard: "stubble" },
   gwen: { bg: "#1e2f40", skin: "#f2d0bc", hair: "#cfcfcf", style: "bob", shirt: "#2a4d6e", glasses: true, earrings: true },
 };
 

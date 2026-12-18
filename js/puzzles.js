@@ -1,6 +1,7 @@
 // Puzzles: ~3,700 real positions from the Lichess puzzle database
 // (public domain). Your puzzle rating goes up and down as you solve them.
 
+import { papiWhy, papiFill, papiClear } from "./papi.js";
 import { Chess } from "../vendor/chess.js";
 import { getProgress, updateProgress } from "./library.js";
 import { play, playMove } from "./sound.js";
@@ -36,6 +37,8 @@ export function createPuzzles(ctx) {
   let replay = false; // replaying a finished puzzle: no rating change
   let autoTimer = null;
   let byId = null;
+  let firstWrong = null; // { fen, uci, best }: your first wrong try, for GM Papi
+  let firstAsk = null; // { fen, best }: the first position you had to solve
   const settings = () => ctx.settings;
 
   async function load() {
@@ -84,6 +87,9 @@ export function createPuzzles(ctx) {
     puzzle = p;
     chess = new Chess(p.fen);
     step = 0;
+    firstWrong = null;
+    firstAsk = null;
+    papiClear($("#pz-papi"));
     result = null;
     scored = scoredIds.has(p.id);
     busy = true;
@@ -100,6 +106,7 @@ export function createPuzzles(ctx) {
       if (puzzle !== p || !active) return;
       opponentMove();
       busy = false;
+      firstAsk = { fen: chess.fen(), best: puzzle.moves[step] };
       status(`Find the best move for ${colorName(solver)}.`);
     }, 600);
   }
@@ -120,6 +127,7 @@ export function createPuzzles(ctx) {
     // Any checkmate counts on the last move, even if it isn't the listed one
     const ok = uci === expected || (step === puzzle.moves.length - 1 && trial.isCheckmate());
     if (!ok) {
+      firstWrong ??= { fen: chess.fen(), uci, best: expected };
       board.setPosition(trial.fen(), { lastMove: m });
       play("bad");
       board.shake();
@@ -161,6 +169,8 @@ export function createPuzzles(ctx) {
     const head =
       result === "solved" && first ? `<span class="tag-best">Solved!</span>` : `<span class="tag-best">Solved</span> (not on the first try).`;
     revealInfo();
+    if (firstWrong) return papiNow(head); // you tried something else first: GM Papi says why it didn't work
+    offerPapi(head);
     if (settings().puzzleAutoNext) {
       const p = puzzle;
       status(`${head} Next puzzle coming… <button class="link-btn" id="pz-stay">Stay here</button>`);
@@ -226,7 +236,26 @@ export function createPuzzles(ctx) {
     if (puzzle === p) {
       status(`That was the solution. Press Retry to play it yourself, or Next puzzle.`);
       revealInfo();
+      if (firstWrong) papiNow(null);
+      else offerPapi(null);
     }
+  }
+
+  /** GM Papi explains now: why the solution beats your first try (or what the solution does). */
+  function papiNow(head) {
+    cancelAuto();
+    if (head) status(`${head} Press Next when you're ready.`);
+    const q = firstWrong ?? firstAsk;
+    if (!q) return;
+    papiFill($("#pz-papi"), papiWhy(ctx.engine, q.fen, q.best, firstWrong?.uci ?? null, { title: firstWrong ? "the solution vs your try" : "the solution" }));
+  }
+
+  /** A button to ask GM Papi why the solution works. */
+  function offerPapi(head) {
+    if (!firstAsk) return;
+    papiClear($("#pz-papi"));
+    $("#pz-papi").innerHTML = `<button class="btn small" id="pz-ask-papi"><span class="title-chip gm">GM</span> Papi: why does this work?</button>`;
+    $("#pz-ask-papi").onclick = () => papiNow(autoTimer ? head : null);
   }
 
   function revealInfo() {

@@ -12,9 +12,9 @@
   <title>Atlas Chess Analyzer</title>
   <meta name="description" content="Atlas Chess Analyzer: play bots and friends, review your games with Stockfish, and train with puzzles, openings and endgames. Free, and it works offline.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=bba49936">
+  <link rel="stylesheet" href="styles.css?v=58cb2166">
   <!-- stamp:start (written by stamp.py — don't edit by hand) -->
-  <script type="importmap">{"imports": {"./config.js": "./config.js?v=92016f67", "./vendor/chess.js": "./vendor/chess.js?v=802443be", "./js/analysis.js": "./js/analysis.js?v=1a1f7fef", "./js/app.js": "./js/app.js?v=90f40056", "./js/bank.js": "./js/bank.js?v=8c97c3d0", "./js/board.js": "./js/board.js?v=fda4fe39", "./js/bots.js": "./js/bots.js?v=127422cf", "./js/cloud.js": "./js/cloud.js?v=7645c31d", "./js/coach.js": "./js/coach.js?v=ff9f5cbd", "./js/coords.js": "./js/coords.js?v=7ac4ef6d", "./js/courses-data.js": "./js/courses-data.js?v=f9d104f6", "./js/courses.js": "./js/courses.js?v=228a247b", "./js/editor.js": "./js/editor.js?v=8660f735", "./js/endgames.js": "./js/endgames.js?v=0d1ed9b7", "./js/engine.js": "./js/engine.js?v=6d510a86", "./js/faces.js": "./js/faces.js?v=9fce8c38", "./js/home.js": "./js/home.js?v=164e10aa", "./js/hubs.js": "./js/hubs.js?v=b7863c02", "./js/import.js": "./js/import.js?v=342191e5", "./js/judge.js": "./js/judge.js?v=9e9f4391", "./js/library.js": "./js/library.js?v=e058b752", "./js/net.js": "./js/net.js?v=e8a35ab5", "./js/online.js": "./js/online.js?v=cebf6685", "./js/openings.js": "./js/openings.js?v=ca076a71", "./js/piece-classic.js": "./js/piece-classic.js?v=726fb62a", "./js/pieces.js": "./js/pieces.js?v=1ed80629", "./js/puzzles.js": "./js/puzzles.js?v=c9f063ba", "./js/report.js": "./js/report.js?v=3dd593e0", "./js/review.js": "./js/review.js?v=29d9207f", "./js/rival.js": "./js/rival.js?v=2bd50718", "./js/sound.js": "./js/sound.js?v=c890aa06", "./js/stats.js": "./js/stats.js?v=1130dccc", "./js/store.js": "./js/store.js?v=10382374", "./js/tree.js": "./js/tree.js?v=da040439", "./js/util.js": "./js/util.js?v=f4f1117a", "./js/voice.js": "./js/voice.js?v=5b4fc52d"}}</script>
+  <script type="importmap">{"imports": {"./config.js": "./config.js?v=92016f67", "./vendor/chess.js": "./vendor/chess.js?v=802443be", "./js/analysis.js": "./js/analysis.js?v=57593626", "./js/app.js": "./js/app.js?v=90f40056", "./js/bank.js": "./js/bank.js?v=8c97c3d0", "./js/board.js": "./js/board.js?v=fda4fe39", "./js/bots.js": "./js/bots.js?v=127422cf", "./js/cloud.js": "./js/cloud.js?v=7645c31d", "./js/coach.js": "./js/coach.js?v=bfa6725e", "./js/coords.js": "./js/coords.js?v=7ac4ef6d", "./js/courses-data.js": "./js/courses-data.js?v=f9d104f6", "./js/courses.js": "./js/courses.js?v=228a247b", "./js/editor.js": "./js/editor.js?v=8660f735", "./js/endgames.js": "./js/endgames.js?v=0d1ed9b7", "./js/engine.js": "./js/engine.js?v=6d510a86", "./js/faces.js": "./js/faces.js?v=17bb8ad9", "./js/home.js": "./js/home.js?v=013459d6", "./js/hubs.js": "./js/hubs.js?v=b7863c02", "./js/import.js": "./js/import.js?v=342191e5", "./js/judge.js": "./js/judge.js?v=9e9f4391", "./js/library.js": "./js/library.js?v=e058b752", "./js/net.js": "./js/net.js?v=e8a35ab5", "./js/online.js": "./js/online.js?v=cebf6685", "./js/openings.js": "./js/openings.js?v=ca076a71", "./js/papi.js": "./js/papi.js?v=ad6e88c0", "./js/piece-classic.js": "./js/piece-classic.js?v=726fb62a", "./js/pieces.js": "./js/pieces.js?v=1ed80629", "./js/puzzles.js": "./js/puzzles.js?v=f10b376b", "./js/report.js": "./js/report.js?v=3dd593e0", "./js/review.js": "./js/review.js?v=8a98e84c", "./js/rival.js": "./js/rival.js?v=2bd50718", "./js/sound.js": "./js/sound.js?v=c890aa06", "./js/stats.js": "./js/stats.js?v=1130dccc", "./js/store.js": "./js/store.js?v=10382374", "./js/tree.js": "./js/tree.js?v=da040439", "./js/util.js": "./js/util.js?v=f4f1117a", "./js/voice.js": "./js/voice.js?v=5b4fc52d"}}</script>
   <!-- stamp:end -->
 </head>
 <body data-mode="home">
@@ -259,6 +259,7 @@
         </article>
         <article class="home-card hc-third">
           <h3>Your strength</h3>
+          <div id="home-title" hidden></div>
           <div class="kpis"><div><b id="home-est">–</b><span>estimated</span></div><div><b id="home-acc">–</b><span>accuracy</span></div><div><b id="home-games">0</b><span>games</span></div></div>
           <p class="muted small" id="home-focus">Play a few games against the computer to get your strength report.</p>
           <button class="btn" data-go="stats">See full report</button>
@@ -352,6 +353,7 @@
           </label>
         </div>
         <div id="engine-lines" class="lines"></div>
+        <div id="papi-box"></div>
         <div class="row" id="engine-buttons">
           <button id="btn-best" class="btn small">Play best move</button>
           <button id="btn-reply" class="btn small" title="After you try a move, the engine answers it">Engine replies: <b id="reply-state">off</b></button>
@@ -413,6 +415,7 @@
         <div class="stat"><span class="stat-num" id="pz-solved">0</span><span class="muted small">Solved</span></div>
       </div>
       <div id="pz-status" class="status">Loading puzzles…</div>
+      <div id="pz-papi"></div>
       <div id="pz-mode-note" class="note-bar" hidden></div>
       <div class="row fill">
         <button id="pz-prev" class="btn" title="Previous puzzle">◀ Previous</button>
@@ -570,6 +573,7 @@
         <div class="row"><button class="btn primary" id="mb-start">Review</button><button class="btn" id="mb-practice">Practise 10 anyway</button></div>
       </div>
       <div id="mb-status" class="status">Find the better move.</div>
+      <div id="mb-papi"></div>
       <div class="card" id="mb-session" hidden>
         <p class="muted small" id="mb-card-info"></p>
         <div class="row" id="mb-try" hidden>

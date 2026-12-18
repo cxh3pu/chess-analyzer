@@ -1,5 +1,6 @@
 // Learn → Mistakes: your own mistakes, back on a schedule until you stop making them.
 
+import { papiWhy, papiFill, papiClear } from "./papi.js";
 import { Chess } from "../vendor/chess.js";
 import { listCards, dueCards, answer, removeCard, bankStats, logActivity, INTERVALS, MASTERED } from "./bank.js";
 import { play } from "./sound.js";
@@ -49,6 +50,7 @@ export function createReview(ctx) {
     $("#mb-try").hidden = true;
     $("#mb-trial").hidden = true;
     $("#mb-main").hidden = false;
+    papiClear($("#mb-papi"));
     card = queue.shift() ?? null;
     if (!card) return finish();
     tries = 0;
@@ -118,6 +120,9 @@ export function createReview(ctx) {
     doneCount++;
     status(msg);
     showNext();
+    // GM Papi: why the best move beats yours (or, if you found it, beats your game move)
+    const other = !exact && uci ? uci : card.played;
+    papiFill($("#mb-papi"), papiWhy(ctx.engine, card.fen, card.best, other && other !== card.best ? other : null, { title: !exact && uci ? "best move vs yours" : other ? "best move vs your game move" : "" }));
   }
 
   function reveal() {
@@ -131,6 +136,7 @@ export function createReview(ctx) {
       queue.push({ ...card });
     }
     showNext();
+    papiFill($("#mb-papi"), papiWhy(ctx.engine, card.fen, card.best, card.played && card.played !== card.best ? card.played : null, { title: card.played ? "best move vs your game move" : "" }));
   }
 
   function showNext() {

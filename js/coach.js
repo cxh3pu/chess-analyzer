@@ -9,6 +9,7 @@
 // full-strength opponent. A miss ends the streak and shows how your move
 // unfolds next to how it could have gone.
 
+import { papiCard, compare, lineAfter } from "./papi.js";
 import { Chess } from "../vendor/chess.js";
 import { getProgress, updateProgress } from "./library.js";
 import { addMistakes } from "./bank.js";
@@ -523,6 +524,17 @@ export function createCoach(ctx) {
     return `<span class="grade" style="--c:${g.color}"><i>${gradeMark(tag)}</i>${g.label}</span>`;
   }
 
+  /** The coach's words, in GM Papi's voice: why the best move beats yours, worked out from the lines. */
+  function papiSays(v, good) {
+    let text = "";
+    try {
+      const best = v.before?.[0];
+      const mine = lineAfter(v.uci, v.after);
+      if (!good && best?.pv?.[0] && mine && best.pv[0] !== v.uci) text = compare(v.fen, best, mine);
+    } catch {}
+    return papiCard(text || v.expl.why);
+  }
+
   function renderVerdict(brief = false) {
     const el = $("#co-verdict");
     if (!verdict) return (el.hidden = true);
@@ -533,7 +545,7 @@ export function createCoach(ctx) {
     el.classList.remove("enter");
     void el.offsetWidth;
     el.classList.add("enter");
-    const head = `<div class="card-head"><strong>${escapeHtml(expl.san)}</strong>${gradeHtml(g.tag)}</div><p>${expl.why}</p>`;
+    const head = `<div class="card-head"><strong>${escapeHtml(expl.san)}</strong>${gradeHtml(g.tag)}</div>${papiSays(verdict, G.good)}`;
     if (brief || phase !== "verdict") {
       el.innerHTML = head + (G.good ? "" : `<div class="row"><button class="btn small" data-act="refute">Show what it leads to</button><button class="btn small" data-act="better">Show the better move</button></div>`);
       return;

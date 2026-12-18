@@ -2,6 +2,7 @@
 
 import { listGames, getProgress } from "./library.js";
 import { strengthReport } from "./report.js";
+import { setMyTitle, titleChip } from "./papi.js";
 import { bankStats, activityOn, streak, recentDays, dayKey } from "./bank.js";
 import { rivalBot } from "./rival.js";
 import { $, escapeHtml, ask } from "./util.js";
@@ -37,6 +38,17 @@ export function gameRow(g, { remove = false } = {}) {
 export function createHome(ctx, analysis) {
   const today = () => new Date().toDateString();
 
+  /** Your title from your estimated strength, and how far it is to the next one (and to GM). */
+  function renderTitle(rating) {
+    const t = setMyTitle(rating);
+    const el = $("#home-title");
+    el.hidden = !t;
+    if (!t) return;
+    el.innerHTML = `<div class="title-line">${titleChip(t)} <b>${escapeHtml(t.name)}</b></div>
+      ${t.next ? `<div class="title-progress" role="progressbar" aria-valuenow="${t.pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress to ${escapeHtml(t.next.name)}"><i style="width:${t.pct}%"></i></div>
+      <p class="muted small">${t.toNext} points to ${escapeHtml(t.next.name)}${t.next.code !== "GM" ? `, ${t.toGM} to Grandmaster` : ""}.</p>` : `<p class="muted small">The top of the ladder. Papi would be proud.</p>`}`;
+  }
+
   function render() {
     const games = listGames();
     const p = getProgress();
@@ -53,6 +65,7 @@ export function createHome(ctx, analysis) {
     const vsCpu = games.filter((g) => g.you);
     $("#home-games").textContent = vsCpu.length;
     $("#home-est").textContent = r.estRating ? `~${r.estRating}` : "–";
+    renderTitle(r.estRating);
     $("#home-acc").textContent = r.acc != null ? `${r.acc}%` : "–";
     $("#home-focus").textContent = r.games
       ? r.bad[0] ?? r.good[0] ?? "No clear weak spot yet. Keep playing reviewed games."

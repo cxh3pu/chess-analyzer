@@ -212,6 +212,7 @@ pop-ups. Plus computer strength, think time, clock, engine depth, and all the lo
 | `js/home.js`, `js/stats.js` | Home page; Stats (overview, strength report, games, data) |
 | `js/voice.js` | Voice and typed moves, reading moves aloud |
 | `js/judge.js`, `js/coach.js` | Move grades and explanations; Coach game and Best-move challenge |
+| `js/papi.js` | GM Papi, the coach: plays engine lines forward and explains in plain words why one move beats another; your title ladder (Novice → Grandmaster) from your estimated strength |
 | `js/report.js` | Game report and strength report: accuracy, phases, mistake types, rating estimate |
 | `js/library.js`, `js/store.js` | Saving games and progress in the browser |
 | `js/cloud.js` | Optional account: emailed sign-in link, sync of games and progress across devices (Supabase, EU) |

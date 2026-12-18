@@ -828,3 +828,25 @@ dialog.ask[open] { animation: ask-in .14s ease-out; }
 /* ---------- guided review: try it out ---------- */
 .trial-grade { font-weight: 600; }
 #trial-card .row, .drill .row { flex-wrap: wrap; }
+
+/* ---------- GM Papi, the coach, and chess-title chips */
+.papi { display: flex; gap: 12px; align-items: flex-start; padding: 12px; margin: 10px 0;
+  border: 1px solid var(--line); border-left: 3px solid #c9a24a; border-radius: var(--r); background: var(--raise); }
+.papi-face { flex: none; width: 44px; height: 44px; border-radius: var(--r-sm); overflow: hidden; }
+.papi-face svg { width: 100%; height: 100%; display: block; }
+.papi-say { min-width: 0; line-height: 1.5; }
+.papi-name { font-weight: 600; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.papi-text b { white-space: nowrap; }
+.papi-wait { color: var(--muted, inherit); opacity: .75; }
+.title-chip { display: inline-block; padding: 1px 5px; border-radius: 4px; font-size: .72em; font-weight: 700; letter-spacing: .03em;
+  line-height: 1.5; color: #fff; background: #7a8794; vertical-align: 1px; }
+.title-chip.gm, .title-chip.im, .title-chip.fm, .title-chip.cm { background: #b33a3a; }
+.title-chip.nm, .title-chip.ex { background: #a8742a; }
+.title-chip.cl { background: #4f7d5a; }
+.title-chip.nv { background: #5a6f8a; }
+.btn.tiny.why-line { margin-left: 4px; }
+.title-progress { height: 6px; border-radius: 3px; background: var(--line-strong); overflow: hidden; margin: 6px 0 4px; }
+.title-progress > i { display: block; height: 100%; background: #c9a24a; }
+#home-title { margin: 2px 0 10px; }
+#home-title .title-line { display: flex; align-items: center; gap: 6px; }
+#home-title p { margin: 0; }
