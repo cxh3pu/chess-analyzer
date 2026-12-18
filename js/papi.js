@@ -21,12 +21,13 @@ const b = (s) => `<b>${escapeHtml(s)}</b>`;
 // ---------------------------------------------------------------- the card
 
 /** GM Papi saying `html` (already escaped where needed). */
-export function papiCard(html, { title = "" } = {}) {
+export function papiCard(html, { title = "", ask = null } = {}) {
   return `<div class="papi">
     <div class="papi-face">${botFace("papi", "GM Papi")}</div>
     <div class="papi-say">
       <div class="papi-name"><span class="title-chip gm">GM</span> Papi${title ? `<span class="muted small"> · ${escapeHtml(title)}</span>` : ""}</div>
       <div class="papi-text">${html}</div>
+      ${ask?.fen && ask?.best ? askBar(ask.fen, ask.best) : ""}
     </div>
   </div>`;
 }
@@ -787,10 +788,11 @@ export async function lineFor(engine, fen, uci, depth = 14) {
 export async function papiWhy(engine, fen, best, other = null, { bestLine = null, otherLine = null, title = "" } = {}) {
   bestLine ??= await lineFor(engine, fen, best);
   if (!bestLine) return "";
-  if (!other || other === best) return papiCard(explainLine(fen, bestLine), { title });
+  const ask = { fen, best };
+  if (!other || other === best) return papiCard(explainLine(fen, bestLine), { title, ask });
   otherLine ??= await lineFor(engine, fen, other);
-  if (!otherLine) return papiCard(explainLine(fen, bestLine), { title });
-  return papiCard(compare(fen, bestLine, otherLine), { title });
+  if (!otherLine) return papiCard(explainLine(fen, bestLine), { title, ask });
+  return papiCard(compare(fen, bestLine, otherLine), { title, ask });
 }
 
 /**
@@ -864,4 +866,171 @@ export function myTitle() {
   } catch {
     return null;
   }
+}
+
+// ---------------------------------------------------------------- follow-up questions
+//
+// Under each of Papi's cards: "What if they reply…?", "Why not…?" and
+// "What's their threat?". Every answer is worked out with Stockfish on the
+// spot and explained the same way as the card. One click handler serves
+// every card in the app, so callers only pass { fen, best } to papiCard.
+
+let askEngine = null;
+let askAfter = null;
+/** The engine Papi uses for follow-ups, and what to do once he's done with it (e.g. restart the analysis). */
+export function setPapiEngine(engine, after = null) {
+  askEngine = engine;
+  askAfter = after;
+}
+
+function askBar(fen, best) {
+  return `<div class="papi-ask" data-fen="${escapeHtml(fen)}" data-best="${escapeHtml(best)}">
+    <div class="papi-qs"><span class="muted small">Ask Papi:</span>
+      <button class="btn tiny" data-q="reply">What if they reply…?</button>
+      <button class="btn tiny" data-q="whynot">Why not another move…?</button>
+      <button class="btn tiny" data-q="threat">What's their threat?</button>
+    </div>
+    <div class="papi-pick" hidden></div>
+    <div class="papi-answers"></div>
+  </div>`;
+}
+
+const sanOf = (fen, uci) => {
+  try {
+    const c = new Chess(fen);
+    return c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san;
+  } catch {
+    return uci;
+  }
+};
+const fenAfter = (fen, uci) => {
+  const c = new Chess(fen);
+  c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+  return c;
+};
+const toUci = (m) => m.from + m.to + (m.promotion ?? "");
+
+/** Legal moves as chips: checks and captures first. `star` marks the engine's choice. */
+function chips(fen, kind, star = null, skip = null) {
+  const c = new Chess(fen);
+  const ms = c
+    .moves({ verbose: true })
+    .filter((m) => toUci(m) !== skip)
+    .sort((a, b) => (toUci(b) === star) - (toUci(a) === star) || /[+#]/.test(b.san) - /[+#]/.test(a.san) || !!b.captured - !!a.captured);
+  if (!ms.length) return `<span class="muted small">No moves here.</span>`;
+  return `<span class="muted small">${kind === "reply" ? "Pick their reply:" : "Pick your move:"}</span> ${ms
+    .map((m) => `<button class="chip${toUci(m) === star ? " star" : ""}" data-pick="${kind}" data-uci="${toUci(m)}" title="${toUci(m) === star ? "Stockfish's choice" : ""}">${escapeHtml(m.san)}${toUci(m) === star ? " ★" : ""}</button>`)
+    .join("")}`;
+}
+
+/** Adds an answer card under the questions, while Stockfish works. */
+async function answer(box, title, job) {
+  const list = box.querySelector(".papi-answers");
+  const el = document.createElement("div");
+  list.append(el);
+  el.innerHTML = papiCard(`<span class="papi-wait">Thinking…</span>`, { title });
+  el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  let html = "";
+  try {
+    html = await job();
+  } catch {
+    html = "";
+  }
+  el.innerHTML = papiCard(html || "I couldn't work that out just now. Try again in a moment.", { title });
+  askAfter?.();
+}
+
+async function bestLineAt(fen, depth = 14) {
+  const res = await askEngine.run(fen, { depth });
+  if (res.cancelled) throw new Error("cancelled");
+  return res.lines[0] ?? null;
+}
+
+/** "What if they reply X?" after your best move: your best answer, explained. */
+async function whatIfReply(fen, best, reply) {
+  const c1 = fenAfter(fen, best);
+  const c2 = fenAfter(c1.fen(), reply);
+  const lead = `After ${b(sanOf(fen, best))} ${b(sanOf(c1.fen(), reply))}`;
+  if (c2.isCheckmate()) return `${lead} it's checkmate. That reply loses for you, so ${b(sanOf(fen, best))} needs a second look.`;
+  if (c2.isGameOver()) return `${lead} the game is drawn.`;
+  const line = await bestLineAt(c2.fen());
+  if (!line?.pv?.[0]) return "";
+  return `${lead}, your best answer is ${b(sanOf(c2.fen(), line.pv[0]))}. ${explainLine(c2.fen(), line)}`;
+}
+
+/** "What's their threat?": what they'd play if it were their move now. */
+async function theirThreat(fen) {
+  const me = fen.split(" ")[1];
+  const them = other(me);
+  if (new Chess(fen).inCheck()) return `You're in check, so the threat is right there: you have to deal with the check first.`;
+  const nf = withTurn(fen, them);
+  if (!nf) return "";
+  const line = await bestLineAt(nf, 12);
+  if (!line?.pv?.[0]) return "";
+  const steps = walk(nf, line.pv);
+  const first = steps[0];
+  const out = [`If it were ${colorName(them)}'s move, they'd play ${b(first.m.san)}.`];
+  const score = evalScore(line) * (me === "w" ? 1 : -1); // from your side
+  if (line.mate != null && line.mate !== 0 && (line.mate > 0) === (them === "w")) out.push(`That's checkmate in ${Math.abs(line.mate)}: ${sansOf(steps, 0, Math.abs(line.mate) * 2 - 1)}. Whatever you play has to stop it.`);
+  else {
+    const grab = threatOf(fen, them);
+    if (first.m.captured) out.push(`It takes your ${NAME[first.m.captured]} on ${first.m.to}.`);
+    else if (first.check) out.push(`It's check.`);
+    else if (grab) out.push(`The thing to watch is ${b(grab.san)}, which would win your ${NAME[grab.piece]}.`);
+    const pin = pinBy(first);
+    if (pin) out.push(`It pins your ${NAME[pin.pinned]} on ${pin.on} to the ${NAME[pin.behind]}.`);
+    const plan = planOf(steps.slice(0, 12), them, 2);
+    if (plan.length) out.push(`Their idea after that: ${joinAnd(plan)}.`);
+    if (score > 150 && !first.m.captured && !grab) out.push(`It's not dangerous: even if they got that move, you'd still be better.`);
+  }
+  return out.join(" ");
+}
+
+if (typeof document !== "undefined") {
+  document.addEventListener("click", (e) => {
+    const box = e.target.closest?.(".papi-ask");
+    if (!box || !askEngine) return;
+    const { fen, best } = box.dataset;
+    const pick = box.querySelector(".papi-pick");
+    const q = e.target.closest("[data-q]")?.dataset.q;
+    if (q === "reply") {
+      pick.hidden = false;
+      const after = fenAfter(fen, best).fen();
+      pick.innerHTML = `<span class="muted small">After ${escapeHtml(sanOf(fen, best))}.</span> ` + chips(after, "reply");
+      // mark Stockfish's expected reply once it's known
+      bestLineAt(after, 10)
+        .then((l) => {
+          if (pick.hidden || !l?.pv?.[0] || !pick.querySelector('[data-pick="reply"]')) return;
+          pick.innerHTML = `<span class="muted small">After ${escapeHtml(sanOf(fen, best))}.</span> ` + chips(after, "reply", l.pv[0]);
+        })
+        .catch(() => {})
+        .finally(() => askAfter?.());
+      return;
+    }
+    if (q === "whynot") {
+      pick.hidden = false;
+      pick.innerHTML = chips(fen, "whynot", null, best);
+      return;
+    }
+    if (q === "threat") {
+      pick.hidden = true;
+      answer(box, "What's their threat?", () => theirThreat(fen));
+      return;
+    }
+    const chip = e.target.closest("[data-pick]");
+    if (!chip) return;
+    const uci = chip.dataset.uci;
+    pick.hidden = true;
+    if (chip.dataset.pick === "reply") {
+      const after = fenAfter(fen, best).fen();
+      answer(box, `What if ${sanOf(after, uci)}?`, () => whatIfReply(fen, best, uci));
+    } else {
+      answer(box, `Why not ${sanOf(fen, uci)}?`, async () => {
+        const A = await lineFor(askEngine, fen, best);
+        const B = await lineFor(askEngine, fen, uci);
+        if (!A || !B) return "";
+        return compare(fen, A, B);
+      });
+    }
+  });
 }

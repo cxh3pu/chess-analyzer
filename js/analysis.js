@@ -757,8 +757,8 @@ export function createAnalysis(ctx) {
     const bestLine = node.parent.eval?.pv?.[0] === best ? node.parent.eval : fallback?.pv?.[0] === best ? fallback : null;
     const mineLine = mine && node.eval?.pv ? lineAfter(mine, node.eval) : null;
     try {
-      if (bestLine && mineLine && mine !== best) return papiCard(compare(fen, bestLine, mineLine), { title: "best move vs yours" });
-      if (bestLine) return papiCard(explainLine(fen, bestLine));
+      if (bestLine && mineLine && mine !== best) return papiCard(compare(fen, bestLine, mineLine), { title: "best move vs yours", ask: { fen, best } });
+      if (bestLine) return papiCard(explainLine(fen, bestLine), { ask: { fen, best } });
     } catch {}
     return "";
   }
@@ -1555,10 +1555,11 @@ export function createAnalysis(ctx) {
         const lines = shownLines.slice();
         if (!lines[i]?.pv[0]) return;
         papiFen = current.fen;
+        const ask = { fen: current.fen, best: (lines[0]?.pv[0] ? lines[0] : lines[i]).pv[0] };
         $("#papi-box").innerHTML =
           i === 0 || !lines[0]?.pv[0]
-            ? papiCard(explainLine(current.fen, lines[i]))
-            : papiCard(compare(current.fen, lines[0], lines[i]));
+            ? papiCard(explainLine(current.fen, lines[i]), { ask })
+            : papiCard(compare(current.fen, lines[0], lines[i]), { ask });
         return;
       }
       const add = e.target.closest(".add-line");
@@ -1603,6 +1604,7 @@ export function createAnalysis(ctx) {
     navName: () => (mode === "play" ? "play" : "analysis"),
     onFlip: () => refresh(),
     currentFen: () => current.fen,
+    reanalyse: () => active && !drill && analyseCurrent(),
     quickGame,
     openNewGameDialog: () => $("#btn-new").click(),
     openBlindGameDialog: () => $("#btn-new-blind").click(),

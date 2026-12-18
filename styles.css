@@ -850,3 +850,10 @@ dialog.ask[open] { animation: ask-in .14s ease-out; }
 #home-title { margin: 2px 0 10px; }
 #home-title .title-line { display: flex; align-items: center; gap: 6px; }
 #home-title p { margin: 0; }
+.papi-ask { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.papi-qs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.papi-pick { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 8px; max-height: 150px; overflow-y: auto; }
+.papi-pick .chip { font: inherit; font-size: .85em; padding: 2px 8px; border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--panel); color: inherit; cursor: pointer; }
+.papi-pick .chip:hover { background: var(--hover); }
+.papi-pick .chip.star { border-color: #c9a24a; }
+.papi-answers .papi { margin: 8px 0 0; background: var(--panel); }

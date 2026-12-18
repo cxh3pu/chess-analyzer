@@ -1,6 +1,7 @@
 // Starts the app: settings and looks, the shared board and engine, and the
 // pages (Home, Play, Analyse, Learn, Puzzles, Stats, Settings).
 
+import { setPapiEngine } from "./papi.js";
 import { THEMES, BOARDS, PALETTES, FONTS, PIECE_SETS, PIECE_COLORS, DEFAULTS, ENGINES, TURN_URL } from "../config.js";
 import { setGrading, GRADING } from "./judge.js";
 import { setRelaySource, testRelay } from "./net.js";
@@ -286,6 +287,7 @@ $("#btn-flip").onclick = () => {
 const page = (render) => ({ dests: () => [], onMove() {}, enter: render, exit() {} });
 
 modes.analysis = createAnalysis(ctx);
+setPapiEngine(ctx.engine, () => modes.analysis.reanalyse());
 modes.editor = createEditor(ctx);
 modes.puzzles = createPuzzles(ctx);
 modes.openings = createOpenings(ctx);

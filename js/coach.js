@@ -532,7 +532,8 @@ export function createCoach(ctx) {
       const mine = lineAfter(v.uci, v.after);
       if (!good && best?.pv?.[0] && mine && best.pv[0] !== v.uci) text = compare(v.fen, best, mine);
     } catch {}
-    return papiCard(text || v.expl.why);
+    const best = v.before?.[0]?.pv?.[0];
+    return papiCard(text || v.expl.why, { ask: best ? { fen: v.fen, best } : null });
   }
 
   function renderVerdict(brief = false) {
