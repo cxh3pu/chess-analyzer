@@ -146,11 +146,11 @@ function idea(step) {
   const [, , , , , full] = step.before.split(" ");
   if (m.san.startsWith("O-O")) return "castles, getting your king to safety and your rook into play";
   if (m.piece === "p" && ["d", "e"].includes(m.to[0]) && ["4", "5"].includes(m.to[1])) return "takes space in the centre";
-  if ((m.piece === "n" || m.piece === "b") && m.from[1] === home) return `develops your ${NAME[m.piece]} toward the centre`;
+  if ((m.piece === "n" || m.piece === "b") && m.from[1] === home) return `develops your ${NAME[m.piece]}${m.piece === "n" && "cdef".includes(m.to[0]) ? " toward the centre" : ""}`;
   if (m.piece === "p" && ["f", "g", "h"].includes(m.to[0])) {
     const c = new Chess(step.before);
     const king = c.board().flat().find((p) => p && p.type === "k" && p.color === me)?.square;
-    if (king && king[0] >= "e") return "loosens the pawns in front of your king, which can give the other side targets later";
+    if (king && king[0] >= "f") return "loosens the pawns in front of your king, which can give the other side targets later";
   }
   const atHome = new Chess(step.before).board().flat().filter((p) => p && p.color === me && (p.type === "n" || p.type === "b") && p.square[1] === home).length;
   if (m.piece === "q" && Number(full) <= 8 && atHome >= 3) return "brings the queen out early, where it can be chased around while the other side develops";
@@ -172,8 +172,8 @@ function firstMoveText(steps, me) {
   if (s.mate) bits.push("is checkmate");
   else if (s.check) bits.push(`gives check, so ${colorName(other(me))} has to deal with that first`);
   if (!bits.length) {
-    const i = idea(s);
-    return i ? `${b(s.m.san)} ${i}.` : "";
+    const quiet = [idea(s), ...threatText(s, me)].filter(Boolean);
+    return quiet.length ? `${b(s.m.san)} ${joinAnd(quiet)}.` : "";
   }
   return `${b(s.m.san)} ${bits.length === 1 ? bits[0] : `${bits.slice(0, -1).join(", ")} and ${bits.at(-1)}`}.`;
 }
@@ -215,8 +215,8 @@ function whereInstead(steps, i, origin, color) {
 }
 
 /** What material changes hands, as a phrase: "you win the queen for a knight". */
-function materialText(steps, me) {
-  const n = settle(steps);
+function materialText(steps, me, max = 8) {
+  const n = settle(steps, max);
   const led = ledger(steps, me, n);
   const capNet = led.net;
   // like-for-like trades cancel out: "a queen for a queen" is just a trade
@@ -251,6 +251,209 @@ function materialText(steps, me) {
   return { text, net, n };
 }
 
+// ---------------------------------------------------------------- reading a quiet position
+//
+// For moves that win nothing straight away, Papi measures the position the
+// line leads to: what each side threatens, how free the pieces are, king
+// safety, the pawns, open files and the centre. Then he names the biggest
+// differences.
+
+const FILES = "abcdefgh";
+
+/** `fen` with `color` to move (a "pass"), or null if that would be illegal. */
+function withTurn(fen, color) {
+  const f = fen.split(" ");
+  if (f[1] === color) return fen;
+  f[1] = color;
+  f[3] = "-";
+  try {
+    const c = new Chess(f.join(" "));
+    return c.fen();
+  } catch {
+    return null;
+  }
+}
+
+/** The best capture `color` could make if it were their move: a piece left hanging or a cheap piece hitting a dear one. */
+function threatOf(fen, color) {
+  const f = withTurn(fen, color);
+  if (!f) return null;
+  const c = new Chess(f);
+  if (c.inCheck()) return null;
+  let best = null;
+  for (const m of c.moves({ verbose: true })) {
+    if (!m.captured || m.captured === "k") continue;
+    const defended = new Chess(m.after).attackers(m.to, other(color)).length;
+    const gain = defended ? VALUE[m.captured] - VALUE[m.piece] : VALUE[m.captured];
+    if (gain >= 2 && (!best || gain > best.gain)) best = { gain, san: m.san, piece: m.captured, on: m.to };
+  }
+  return best;
+}
+
+/** Simple counts that describe a position from `me`'s side. */
+function features(fen, me) {
+  const c = new Chess(fen);
+  const board = c.board().flat().filter(Boolean);
+  const side = (col) => {
+    const home = col === "w" ? "1" : "8";
+    const pcs = board.filter((p) => p.color === col);
+    const pawns = pcs.filter((p) => p.type === "p");
+    const files = pawns.map((p) => p.square[0]);
+    const foePawns = board.filter((p) => p.color !== col && p.type === "p");
+    const king = pcs.find((p) => p.type === "k")?.square ?? "e1";
+    const kf = FILES.indexOf(king[0]);
+    const dir = col === "w" ? 1 : -1;
+    const shield = pawns.filter((p) => Math.abs(FILES.indexOf(p.square[0]) - kf) <= 1 && (Number(p.square[1]) - Number(king[1])) * dir >= 1 && (Number(p.square[1]) - Number(king[1])) * dir <= 2).length;
+    const passed = pawns.filter((p) => {
+      const f = FILES.indexOf(p.square[0]);
+      const r = Number(p.square[1]);
+      return !foePawns.some((q) => Math.abs(FILES.indexOf(q.square[0]) - f) <= 1 && (Number(q.square[1]) - r) * dir > 0);
+    }).length;
+    const count = (f) => files.filter((x) => x === f).length;
+    const doubled = [...new Set(files)].reduce((t, f) => t + Math.max(0, count(f) - 1), 0);
+    const isolated = files.filter((f) => {
+      const i = FILES.indexOf(f);
+      return !files.includes(FILES[i - 1]) && !files.includes(FILES[i + 1]);
+    }).length;
+    const rooksOpen = pcs.filter((p) => (p.type === "r" || p.type === "q") && !files.includes(p.square[0]) && p.type === "r").length;
+    const undeveloped = pcs.filter((p) => (p.type === "n" || p.type === "b") && p.square[1] === home && ["b", "c", "f", "g"].includes(p.square[0])).length;
+    const castled = (king === (col === "w" ? "g1" : "g8") || king === (col === "w" ? "c1" : "c8") || king === (col === "w" ? "b1" : "b8") || king === (col === "w" ? "h1" : "h8"));
+    const rights = (fen.split(" ")[2] ?? "").split("").filter((x) => (col === "w" ? /[KQ]/ : /[kq]/).test(x)).length;
+    const centre = ["d4", "e4", "d5", "e5"].reduce((t, sq) => t + c.attackers(sq, col).length + (pcs.some((p) => p.square === sq && p.type === "p") ? 1 : 0), 0);
+    const tf = withTurn(fen, col);
+    const mobility = tf ? new Chess(tf).moves().length : 0;
+    const bishops = pcs.filter((p) => p.type === "b").length;
+    return { shield, passed, doubled, isolated, rooksOpen, undeveloped, castled, rights, centre, mobility, bishopPair: bishops >= 2, king, pieces: pcs.filter((p) => p.type !== "p" && p.type !== "k").length };
+  };
+  return { me: side(me), them: side(other(me)) };
+}
+
+/**
+ * Plain-words reasons why position X (after the better move) is better for
+ * `me` than position Y. Biggest first; at most `max`.
+ */
+function positionalReasons(X, Y, max = 3) {
+  const r = [];
+  const add = (weight, text) => r.push({ weight, text });
+  const a = X.me, b = Y.me, ta = X.them, tb = Y.them;
+  if (a.castled && !b.castled) add(5, "your king is castled and safe");
+  if (!ta.castled && !ta.rights && (tb.castled || tb.rights)) add(5, "their king is stuck in the middle and can't castle any more");
+  if (a.shield - b.shield >= 1 && a.castled) add(3, "the pawns in front of your king stay intact");
+  if (tb.shield - ta.shield >= 1 && ta.castled) add(3, "their king's pawn cover gets torn open");
+  if (b.undeveloped - a.undeveloped >= 1) add(3, `you get ${b.undeveloped - a.undeveloped === 1 ? "another piece" : `${b.undeveloped - a.undeveloped} more pieces`} out`);
+  if (ta.undeveloped - tb.undeveloped >= 1) add(2, "their pieces stay stuck at home");
+  if (a.passed > b.passed) add(4, "you get a passed pawn, one nothing can stop but pieces");
+  if (tb.passed > ta.passed) add(4, "you don't give them a passed pawn");
+  if (b.isolated > a.isolated) add(2, "you avoid an isolated pawn, one no other pawn can protect");
+  if (b.doubled > a.doubled) add(2, "you avoid doubled pawns");
+  if (ta.isolated + ta.doubled > tb.isolated + tb.doubled) add(2, "their pawns end up weak (isolated or doubled)");
+  if (a.rooksOpen > b.rooksOpen) add(2, "your rook gets an open file");
+  if (a.bishopPair && !b.bishopPair) add(2, "you keep both bishops");
+  if (a.centre - b.centre >= 2) add(2, "you control the centre better");
+  const mob = a.mobility - b.mobility;
+  if (mob >= 5) add(mob >= 10 ? 4 : 2, `your pieces have more squares (${a.mobility} moves, against ${b.mobility} the other way)`);
+  else if (tb.mobility - ta.mobility >= 6) add(2, `their pieces have fewer squares (${ta.mobility} moves, against ${tb.mobility} the other way)`);
+  return r.sort((x, y) => y.weight - x.weight).slice(0, max).map((x) => x.text);
+}
+
+const joinAnd = (l) => (l.length <= 1 ? l[0] ?? "" : `${l.slice(0, -1).join(", ")} and ${l.at(-1)}`);
+
+const DIRS = { b: [[1, 1], [1, -1], [-1, 1], [-1, -1]], r: [[1, 0], [-1, 0], [0, 1], [0, -1]] };
+DIRS.q = [...DIRS.b, ...DIRS.r];
+
+/** A pin made by the piece that just moved: { pinned, on, behind, at }. */
+function pinBy(step) {
+  const t = step.m.piece;
+  if (!DIRS[t]) return null;
+  const c = new Chess(step.after);
+  const f0 = FILES.indexOf(step.m.to[0]);
+  const r0 = Number(step.m.to[1]);
+  for (const [df, dr] of DIRS[t]) {
+    let first = null;
+    for (let k = 1; k < 8; k++) {
+      const f = f0 + df * k;
+      const r = r0 + dr * k;
+      if (f < 0 || f > 7 || r < 1 || r > 8) break;
+      const sq = FILES[f] + r;
+      const p = c.get(sq);
+      if (!p) continue;
+      if (p.color === step.m.color) break;
+      if (!first) {
+        if (p.type === "k") break;
+        first = { ...p, sq };
+        continue;
+      }
+      if (p.type === "k" || VALUE[p.type] > VALUE[first.type]) return { pinned: first.type, on: first.sq, behind: p.type, at: sq };
+      break;
+    }
+  }
+  return null;
+}
+
+/** Your long-range pieces that got more squares from a pawn move: "opens the diagonal for your bishop on c8". */
+function opened(step) {
+  if (step.m.piece !== "p") return null;
+  const me = step.m.color;
+  const count = (fen, sq) => {
+    const f = withTurn(fen, me);
+    return f ? new Chess(f).moves({ square: sq }).length : 0;
+  };
+  const c = new Chess(step.after);
+  for (const p of c.board().flat()) {
+    if (!p || p.color !== me || (p.type !== "b" && p.type !== "q")) continue;
+    if (count(step.after, p.square) - count(step.before, p.square) >= 2)
+      return `opens the ${p.type === "b" ? "diagonal" : "way"} for your ${NAME[p.type]} on ${p.square}`;
+  }
+  return null;
+}
+
+/** A piece of yours under attack that the move now protects. */
+function protects(step) {
+  const me = step.m.color;
+  const c0 = new Chess(step.before);
+  const c1 = new Chess(step.after);
+  for (const p of c1.board().flat()) {
+    if (!p || p.color !== me || p.type === "k" || p.square === step.m.to) continue;
+    if (!c1.attackers(p.square, other(me)).length) continue;
+    const was = c0.attackers(p.square, me).length;
+    const now = c1.attackers(p.square, me);
+    if (now.includes(step.m.to) && now.length > was) return `protects your ${NAME[p.type]} on ${p.square}`;
+  }
+  return null;
+}
+
+/** What the first move threatens next, or stops: "threatens Bxf7+", "stops Nxe4". */
+function threatText(step, me) {
+  const out = [];
+  const pin = pinBy(step);
+  if (pin) out.push(`pins the ${NAME[pin.pinned]} on ${pin.on} to the ${NAME[pin.behind]}${pin.behind === "k" ? ", so it can't move at all" : ", so moving it would lose the " + NAME[pin.behind]}`);
+  const op = opened(step);
+  if (op) out.push(op);
+  const pr = protects(step);
+  if (pr) out.push(pr);
+  const before = threatOf(step.before, other(me)); // what they had
+  const after = threatOf(step.after, other(me));
+  if (before && (!after || after.gain < before.gain)) out.push(`stops their threat of ${b(before.san)}`);
+  const mine = threatOf(step.after, me);
+  const had = threatOf(withTurn(step.before, me) ?? step.before, me);
+  if (mine && (!had || had.san !== mine.san) && !step.m.captured) out.push(`threatens ${b(mine.san)}, winning the ${NAME[mine.piece]}`);
+  return out;
+}
+
+/** A quiet point to judge the line at: about `base` plies in, an even number (same side to move), not mid-exchange. */
+function quietN(steps, base = 6) {
+  let n = Math.min(base, steps.length);
+  if (n % 2) n--;
+  while (n + 2 <= steps.length && n < 12 && (steps[n - 1].m.captured || steps[n - 1].check || steps[n].m.captured)) n += 2;
+  return n;
+}
+
+/** Where the line has settled: after `n` plies, an even number so the same side is to move. */
+function endFen(steps, n) {
+  const k = Math.min(n, steps.length);
+  return k ? steps[k - 1].after : null;
+}
+
 // ---------------------------------------------------------------- what Papi says
 
 /**
@@ -274,7 +477,12 @@ export function explainLine(fen, line) {
   const mat = materialText(steps, me);
   if (line.mate != null && line.mate !== 0) {
     if (steps.length > 1) out.push(`Then ${sansOf(steps, 1, Math.min(steps.length, Math.abs(line.mate) * 2))}.`);
-  } else if (mat.text) out.push(`After ${sansOf(steps, 0, mat.n)}, ${mat.text}.`);
+  } else if (mat.text && mat.net !== 0) out.push(`After ${sansOf(steps, 0, mat.n)}, ${mat.text}.`);
+  if ((!mat.text || mat.net === 0) && !(line.mate != null && line.mate !== 0) && steps.length >= 2) {
+    const n = quietN(steps);
+    const why = n ? positionalReasons(features(endFen(steps, n), me), features(fen, me)) : [];
+    if (why.length) out.push(`After ${sansOf(steps, 0, n)}, ${joinAnd(why)}.`);
+  }
   out.push(`Stockfish: ${formatEval(line)}${me === "b" ? " (scores are from White's side)" : ""}, so ${standing(line, me)}.`);
   return out.join(" ");
 }
@@ -309,10 +517,21 @@ export function compare(fen, better, worse) {
   const firstA = firstMoveText(sa, me);
   if (firstA) whyA.push(firstA);
   if (sa[0].check && sa[1]) whyA.push(`The reply is forced: ${b(sa[1].m.san)}.`);
-  const matA = materialText(sa, me);
+  let matA = materialText(sa, me);
+  if (matA.net < 0 && materialText(sa, me, 12).net >= 0) matA = { text: "", net: 0, n: matA.n }; // given back, then won back
+  const levelA = !matA.text || matA.net === 0;
   if (a.mate != null && a.mate !== 0 && score(a) > 0) whyA.push(`From there it's checkmate in ${Math.abs(a.mate)}: ${sansOf(sa, 0, Math.abs(a.mate) * 2)}.`);
-  else if (matA.text) whyA.push(`After ${sansOf(sa, 0, matA.n)}, ${matA.text}.`);
-  if (!whyA.length) whyA.push(`Nothing is won straight away. It's about the position: Stockfish's line goes ${sansOf(sa, 0, Math.min(sa.length, 6))}, and your pieces end up working better.`);
+  else if (!levelA) whyA.push(`After ${sansOf(sa, 0, matA.n)}, ${matA.text}${matA.net < 0 ? ", but Stockfish thinks what you get for it is worth more" : ""}.`);
+  if (levelA && !(a.mate != null && a.mate !== 0)) {
+    // nothing won: compare where the two lines lead
+    const n = quietN(sa);
+    const nb = quietN(sb);
+    const X = n ? features(endFen(sa, n), me) : null;
+    const Y = nb ? features(endFen(sb, nb), me) : null;
+    const why = X && Y ? positionalReasons(X, Y) : [];
+    if (why.length) whyA.push(`Nothing is won straight away; it's about the position. Compare where the lines lead: after ${sansOf(sa, 0, n)}, ${joinAnd(why)}.`);
+    else if (!whyA.length) whyA.push(`Nothing is won straight away; it's about the position. Stockfish's line goes ${sansOf(sa, 0, Math.min(sa.length, 6))}.`);
+  }
   out.push(`<br><br><b>What ${escapeHtml(sanA)} does:</b> ${whyA.join(" ")}`);
 
   // where the other one falls short
@@ -324,7 +543,9 @@ export function compare(fen, better, worse) {
     const firstB = firstMoveText(sb, me);
     if (firstB) whyB.push(firstB);
   }
-  const key = keyReply(sb, me, sa);
+  const matB = materialText(sb, me);
+  const costs = matB.text && (matB.net < 0 || matA.net - matB.net >= 2); // B ends up with less than A
+  const key = costs ? keyReply(sb, me, sa) : null;
   if (key) {
     whyB.push(`But then ${key.text}`);
     // the piece that does it: where it came from, and where it went in the better line instead
@@ -333,10 +554,35 @@ export function compare(fen, better, worse) {
     if (origin !== key.step.m.from && instead && instead !== key.step.m.from)
       whyB.push(`That's the difference: after ${b(sanA)}, that ${NAME[key.step.m.piece]} has to go to ${instead} instead of ${key.step.m.from}, and from there it can't reach ${key.step.m.to}.`);
   }
-  const matB = materialText(sb, me);
   if (bb.mate != null && bb.mate !== 0 && score(bb) < 0) whyB.push(`And it runs into checkmate: ${sansOf(sb, 0, Math.abs(bb.mate) * 2)}.`);
-  else if (matB.text) whyB.push(`After ${sansOf(sb, 0, matB.n)}, ${matB.text}.`);
-  else if (!key) whyB.push(`Nothing is lost straight away, but after ${sansOf(sb, 0, Math.min(sb.length, 6))} ${colorName(other(me))} has the easier game.`);
+  else if (costs) whyB.push(`After ${sansOf(sb, 0, matB.n)}, ${matB.text}.`);
+  else if (!key) {
+    // what it allows: their threat right after, or the position the line leads to
+    const lets = threatOf(sb[0].after, other(me));
+    const na = quietN(sa);
+    const n = quietN(sb);
+    const worse = n && na ? positionalReasons(features(endFen(sa, na), me), features(endFen(sb, n), me), 2) : [];
+    const not = worse.map((t) => t
+      .replace(/^your king is castled and safe$/, "your king doesn't get castled")
+      .replace(/^you get (another piece|\d+ more pieces) out$/, "you fall behind in development")
+      .replace(/^their king is stuck.*$/, "their king gets to safety")
+      .replace(/^the pawns in front of your king stay intact$/, "your king's pawn cover gets loosened")
+      .replace(/^their king's pawn cover gets torn open$/, "their king stays well covered")
+      .replace(/^their pieces stay stuck at home$/, "their pieces get out easily")
+      .replace(/^you get a passed pawn, one nothing can stop but pieces$/, "you don't get the passed pawn")
+      .replace(/^you don't give them a passed pawn$/, "they get a passed pawn")
+      .replace(/^you avoid an isolated pawn.*$/, "you're left with an isolated pawn")
+      .replace(/^you avoid doubled pawns$/, "you're left with doubled pawns")
+      .replace(/^their pawns end up weak.*$/, "their pawns stay healthy")
+      .replace(/^your rook gets an open file$/, "your rook has no open file")
+      .replace(/^you keep both bishops$/, "you give up the bishop pair")
+      .replace(/^you control the centre better$/, "you give up the centre")
+      .replace(/^your pieces have more squares.*$/, "your pieces have fewer squares")
+      .replace(/^their pieces have fewer squares.*$/, "their pieces get more room"));
+    if (lets) whyB.push(`It lets ${colorName(other(me))} play ${b(lets.san)}, winning the ${NAME[lets.piece]}${lets.gain < VALUE[lets.piece] ? " for less" : ""}.`);
+    else if (not.length) whyB.push(`Nothing is lost straight away, but after ${sansOf(sb, 0, n)}, ${joinAnd(not)}.`);
+    else whyB.push(`Nothing is lost straight away, but after ${sansOf(sb, 0, Math.min(sb.length, 6))} ${colorName(other(me))} has the easier game.`);
+  }
   out.push(`<br><br><b>Why not ${escapeHtml(sanB)}:</b> ${whyB.join(" ")}`);
   return out.join(" ");
 }
