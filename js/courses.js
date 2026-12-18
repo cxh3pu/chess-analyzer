@@ -2,6 +2,10 @@
 // then play your side of it from memory. Lines come back on a schedule.
 
 import { Chess } from "../vendor/chess.js";
+import { openVideo } from "./video.js";
+
+// course traps that share a clip with Learn's opening traps (videos/<id>.mp4)
+const TRAP_CLIP = { "Elephant": "trap-elephant", "Noah's Ark": "trap-noahs-ark", "smothered mate": "trap-caro-smother", "Legal's mate": "trap-legal" };
 import { COURSES, GROUPS } from "./courses-data.js";
 import { getProgress, updateProgress, listGames } from "./library.js";
 import { play, playMove } from "./sound.js";
@@ -237,12 +241,12 @@ export function createCourses(ctx, { root, onLines }) {
         return `<div class="line-row">
           <div class="line-info"><b>${escapeHtml(l.name)}</b><span class="muted small">${escapeHtml(l.idea)}</span>
             <span class="line-state st-${s.state}">${STATE_LABEL[s.state]}${s.r?.clean ? ` · ${s.r.clean} clean` : ""}${s.due ? " · due today" : ""}</span></div>
-          <div class="line-acts"><button class="btn small${s.state === "new" ? " primary" : ""}" data-learn="${i}">Learn</button><button class="btn small${s.state !== "new" ? " primary" : ""}" data-practise="${id}:${i}">Practise</button></div>
+          <div class="line-acts"><button class="btn small" data-watch="${i}" title="GM Papi plays through this line">Watch</button><button class="btn small${s.state === "new" ? " primary" : ""}" data-learn="${i}">Learn</button><button class="btn small${s.state !== "new" ? " primary" : ""}" data-practise="${id}:${i}">Practise</button></div>
         </div>`;
       })
       .join("");
     const traps = c.builtTraps
-      .map((t, i) => `<div class="line-row"><div class="line-info"><b>${escapeHtml(t.name)}</b></div><div class="line-acts"><button class="btn small" data-trap="${i}">Watch</button></div></div>`)
+      .map((t, i) => `<div class="line-row"><div class="line-info"><b>${escapeHtml(t.name)}</b></div><div class="line-acts"><button class="btn small" data-watchtrap="${i}" title="GM Papi plays through this trap">Video</button><button class="btn small" data-trap="${i}">Step through</button></div></div>`)
       .join("");
     el().innerHTML = `
       <button class="link-back" data-act="list">← All courses</button>
@@ -254,6 +258,9 @@ export function createCourses(ctx, { root, onLines }) {
           ? `<span class="chip">In your repertoire</span><button class="btn small" data-repset="${c.group}:">Remove it</button>`
           : `<button class="btn small primary" data-repset="${c.group}:${c.id}">Add to my repertoire</button>`}</div>
       </article>
+      <article class="card lesson-video"><div class="card-head"><h3><span class="title-chip gm">GM</span> Papi's video lesson</h3><span class="muted small">About 3 minutes</span></div>
+        <video controls preload="none" playsinline poster="videos/${c.id}.jpg" src="videos/${c.id}.mp4"></video>
+        <p class="muted small">Papi plays through the main line and says why each move is played. Then learn it below.</p></article>
       <article class="card"><div class="card-head"><h3>The ideas</h3></div><ul class="ideas">${c.ideas.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ul>
         <div class="card-head"><h3>Avoid</h3></div><ul class="ideas avoid">${c.avoid.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ul></article>
       <article class="card"><div class="card-head"><h3>Lines</h3><span class="muted small">Learn each one, then practise it from memory</span></div>${rows}</article>
@@ -486,7 +493,18 @@ export function createCourses(ctx, { root, onLines }) {
     }
     const id = lesson?.c.id ?? view.id;
     if (t.dataset.learn) return startLesson(id, Number(t.dataset.learn), "learn");
+    if (t.dataset.watch) {
+      const i = Number(t.dataset.watch);
+      const c = course(id);
+      return openVideo(i ? `${id}-${i + 1}` : id, `${c.name}: ${c.lines[i].name}`, { label: "Learn this line", practise: () => startLesson(id, i, "learn") });
+    }
     if (t.dataset.trap) return startLesson(id, Number(t.dataset.trap), "trap");
+    if (t.dataset.watchtrap) {
+      const i = Number(t.dataset.watchtrap);
+      const trap = course(id).traps[i];
+      const own = Object.entries(TRAP_CLIP).find(([k]) => trap.name.includes(k))?.[1];
+      return openVideo(own ?? `${id}-trap-${i + 1}`, trap.name, { label: "Step through it", practise: () => startLesson(id, i, "trap") });
+    }
     if (t.dataset.act === "list") {
       lesson = null;
       view = { name: "list" };

@@ -370,6 +370,7 @@ export function createStats(ctx) {
     if (!b || !id) return;
     if (b.dataset.act === "open") return ctx.switchMode("analysis", { gameId: id });
     if (b.dataset.act === "guided") return ctx.switchMode("analysis", { gameId: id, guided: true });
+    if (b.dataset.act === "replay") return ctx.switchMode("analysis", { gameId: id, replay: true });
     if (await ask({ title: "Delete this game?", text: "This can't be undone.", ok: "Delete", danger: true })) {
       deleteGame(id);
       renderGames();

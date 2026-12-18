@@ -12,9 +12,9 @@
   <title>Atlas Chess Analyzer</title>
   <meta name="description" content="Atlas Chess Analyzer: play bots and friends, review your games with Stockfish, and train with puzzles, openings and endgames. Free, and it works offline.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=9d12c2b3">
+  <link rel="stylesheet" href="styles.css?v=bba98798">
   <!-- stamp:start (written by stamp.py — don't edit by hand) -->
-  <script type="importmap">{"imports": {"./config.js": "./config.js?v=92016f67", "./vendor/chess.js": "./vendor/chess.js?v=802443be", "./js/analysis.js": "./js/analysis.js?v=f519b8f6", "./js/app.js": "./js/app.js?v=2b8e97bd", "./js/bank.js": "./js/bank.js?v=8c97c3d0", "./js/board.js": "./js/board.js?v=fda4fe39", "./js/bots.js": "./js/bots.js?v=127422cf", "./js/cloud.js": "./js/cloud.js?v=7645c31d", "./js/coach.js": "./js/coach.js?v=6d1ac600", "./js/coords.js": "./js/coords.js?v=7ac4ef6d", "./js/courses-data.js": "./js/courses-data.js?v=f9d104f6", "./js/courses.js": "./js/courses.js?v=228a247b", "./js/editor.js": "./js/editor.js?v=8660f735", "./js/endgames.js": "./js/endgames.js?v=0d1ed9b7", "./js/engine.js": "./js/engine.js?v=6d510a86", "./js/faces.js": "./js/faces.js?v=17bb8ad9", "./js/home.js": "./js/home.js?v=013459d6", "./js/hubs.js": "./js/hubs.js?v=b7863c02", "./js/import.js": "./js/import.js?v=342191e5", "./js/judge.js": "./js/judge.js?v=9e9f4391", "./js/library.js": "./js/library.js?v=e058b752", "./js/net.js": "./js/net.js?v=e8a35ab5", "./js/online.js": "./js/online.js?v=cebf6685", "./js/openings.js": "./js/openings.js?v=ca076a71", "./js/papi.js": "./js/papi.js?v=58e71979", "./js/piece-classic.js": "./js/piece-classic.js?v=726fb62a", "./js/pieces.js": "./js/pieces.js?v=1ed80629", "./js/puzzles.js": "./js/puzzles.js?v=f10b376b", "./js/report.js": "./js/report.js?v=3dd593e0", "./js/review.js": "./js/review.js?v=8a98e84c", "./js/rival.js": "./js/rival.js?v=2bd50718", "./js/sound.js": "./js/sound.js?v=c890aa06", "./js/stats.js": "./js/stats.js?v=1130dccc", "./js/store.js": "./js/store.js?v=10382374", "./js/tree.js": "./js/tree.js?v=da040439", "./js/util.js": "./js/util.js?v=f4f1117a", "./js/voice.js": "./js/voice.js?v=5b4fc52d"}}</script>
+  <script type="importmap">{"imports": {"./config.js": "./config.js?v=92016f67", "./vendor/chess.js": "./vendor/chess.js?v=802443be", "./js/analysis.js": "./js/analysis.js?v=bd32fe47", "./js/app.js": "./js/app.js?v=d5a2b5f7", "./js/bank.js": "./js/bank.js?v=8c97c3d0", "./js/board.js": "./js/board.js?v=fda4fe39", "./js/bots.js": "./js/bots.js?v=127422cf", "./js/cloud.js": "./js/cloud.js?v=7645c31d", "./js/coach.js": "./js/coach.js?v=4e7f87fb", "./js/coords.js": "./js/coords.js?v=7ac4ef6d", "./js/courses-data.js": "./js/courses-data.js?v=f9d104f6", "./js/courses.js": "./js/courses.js?v=ab64e280", "./js/editor.js": "./js/editor.js?v=8660f735", "./js/endgames.js": "./js/endgames.js?v=951ebff2", "./js/engine.js": "./js/engine.js?v=6d510a86", "./js/faces.js": "./js/faces.js?v=17bb8ad9", "./js/home.js": "./js/home.js?v=635243a7", "./js/hubs.js": "./js/hubs.js?v=b7863c02", "./js/import.js": "./js/import.js?v=342191e5", "./js/judge.js": "./js/judge.js?v=9e9f4391", "./js/library.js": "./js/library.js?v=e058b752", "./js/narrate.js": "./js/narrate.js?v=52171295", "./js/net.js": "./js/net.js?v=e8a35ab5", "./js/online.js": "./js/online.js?v=cebf6685", "./js/openings.js": "./js/openings.js?v=ca076a71", "./js/papi.js": "./js/papi.js?v=58e71979", "./js/piece-classic.js": "./js/piece-classic.js?v=726fb62a", "./js/pieces.js": "./js/pieces.js?v=1ed80629", "./js/puzzles.js": "./js/puzzles.js?v=8e29892a", "./js/report.js": "./js/report.js?v=9fab7020", "./js/review.js": "./js/review.js?v=8a98e84c", "./js/rival.js": "./js/rival.js?v=2bd50718", "./js/sound.js": "./js/sound.js?v=c890aa06", "./js/stats.js": "./js/stats.js?v=4a6b98bb", "./js/store.js": "./js/store.js?v=10382374", "./js/tree.js": "./js/tree.js?v=da040439", "./js/util.js": "./js/util.js?v=f4f1117a", "./js/video.js": "./js/video.js?v=e4214dfe", "./js/voice.js": "./js/voice.js?v=5b4fc52d"}}</script>
   <!-- stamp:end -->
 </head>
 <body data-mode="home">
@@ -46,6 +46,11 @@
     </div>
   </header>
 
+  <dialog id="dlg-video" class="ask video-dlg" aria-labelledby="dlg-video-title">
+    <h2 id="dlg-video-title"><span class="title-chip gm">GM</span> Papi: <span id="video-name"></span></h2>
+    <video id="video-player" controls playsinline preload="none"></video>
+    <menu><button type="button" class="btn" id="video-close">Close</button><button type="button" class="btn primary" id="video-practise">Practise these puzzles</button></menu>
+  </dialog>
   <dialog id="dlg-signin" class="ask" aria-labelledby="dlg-signin-title">
     <form id="signin-form">
       <h2 id="dlg-signin-title">Sign in</h2>
@@ -228,6 +233,37 @@
         <button class="hub-card" data-go="endgames"><b>Endgames</b><span class="muted small">Win won positions against full-strength Stockfish.</span></button>
         <button class="hub-card" data-go="coords"><b>Coordinates</b><span class="muted small">Name the squares quickly, from either side.</span></button>
       </div>
+      <div class="card" id="learn-strategy">
+        <div class="card-head"><h3><span class="title-chip gm">GM</span> Papi's video lessons</h3><span class="muted small">One idea each, a minute or two</span></div>
+        <p class="muted small">Strategy</p>
+        <div class="row">
+          <button class="btn small" data-clip="strategy-outpost" data-side="w" data-fen="r2q1rk1/pp2bppp/3p1n2/4p3/4P3/2N5/PPP1BPPP/R2Q1RK1 w - - 0 12">Outposts</button>
+          <button class="btn small" data-clip="strategy-seventh" data-side="w" data-fen="r4rk1/1p3ppp/p3p3/8/8/4P3/PP3PPP/3R1RK1 w - - 0 20">Rooks on open files</button>
+          <button class="btn small" data-clip="strategy-isolated" data-side="b" data-fen="r1bq1rk1/pp2bppp/2n1pn2/8/3P4/2NB1N2/PP3PPP/R1BQ1RK1 b - - 0 9">The isolated pawn</button>
+          <button class="btn small" data-clip="strategy-bad-bishop" data-side="w" data-fen="2b3k1/5ppp/4p3/3pP3/3P4/5N2/5PPP/6K1 w - - 0 30">Good knight, bad bishop</button>
+        </div>
+        <p class="muted small">Basic checkmates: then play it out against the computer</p>
+        <div class="row">
+          <button class="btn small" data-clip="endgame-kq" data-side="w" data-play="1" data-fen="8/8/8/4k3/8/8/8/4K2Q w - - 0 1">Queen</button>
+          <button class="btn small" data-clip="endgame-kr" data-side="w" data-play="1" data-fen="8/8/8/4k3/8/8/8/R3K3 w - - 0 1">Rook</button>
+          <button class="btn small" data-clip="endgame-ladder" data-side="w" data-play="1" data-fen="8/8/8/4k3/8/8/8/RR2K3 w - - 0 1">Two rooks (the ladder)</button>
+          <button class="btn small" data-clip="endgame-kbb" data-side="w" data-play="1" data-fen="8/8/8/4k3/8/8/8/2B1KB2 w - - 0 1">Two bishops</button>
+        </div>
+        <p class="muted small">Opening traps</p>
+        <div class="row">
+          <button class="btn small" data-clip="trap-legal" data-side="w" data-pgn="1.e4 e5 2.Nf3 d6 3.Bc4 Bg4 4.Nc3 g6 5.Nxe5 Bxd1 6.Bxf7+ Ke7 7.Nd5#">Légal's mate</button>
+          <button class="btn small" data-clip="trap-elephant" data-side="b" data-pgn="1.d4 d5 2.c4 e6 3.Nc3 Nf6 4.Bg5 Nbd7 5.cxd5 exd5 6.Nxd5 Nxd5 7.Bxd8 Bb4+ 8.Qd2 Bxd2+ 9.Kxd2 Kxd8">The Elephant trap</button>
+          <button class="btn small" data-clip="trap-noahs-ark" data-side="b" data-pgn="1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 4.Ba4 d6 5.d4 b5 6.Bb3 Nxd4 7.Nxd4 exd4 8.Qxd4 c5 9.Qd5 Be6 10.Qc6+ Bd7 11.Qd5 c4">Noah's Ark trap</button>
+          <button class="btn small" data-clip="trap-englund" data-side="b" data-pgn="1.d4 e5 2.dxe5 Nc6 3.Nf3 Qe7 4.Bf4 Qb4+ 5.Bd2 Qxb2 6.Bc3 Bb4 7.Qd2 Bxc3 8.Qxc3 Qc1#">The Englund trap</button>
+          <button class="btn small" data-clip="trap-caro-smother" data-side="w" data-pgn="1.e4 c6 2.d4 d5 3.Nc3 dxe4 4.Nxe4 Nd7 5.Qe2 Ngf6 6.Nd6#">Caro-Kann smothered mate</button>
+        </div>
+        <p class="muted small">Attacking the king</p>
+        <div class="row">
+          <button class="btn small" data-clip="attack-greek-gift" data-side="w" data-fen="rnbq1rk1/pppn1ppp/4p3/3pP3/1b1P4/2NB1N2/PPP2PPP/R1BQK2R w KQ - 0 7">The Greek gift</button>
+          <button class="btn small" data-clip="attack-pawn-storm" data-side="w" data-fen="r1bq1rk1/pp2ppbp/2np1np1/8/3NP3/2N1BP2/PPPQ2PP/2KR1B1R w - - 0 9">Pawn storm</button>
+          <button class="btn small" data-clip="attack-rook-lift" data-side="w" data-fen="r1b2rk1/pp1nqppp/2p1p3/3pP3/3P4/3B1N2/PPP2PPP/R2QR1K1 w - - 0 12">The rook lift</button>
+        </div>
+      </div>
     </section>
 
     <!-- ============================================================ HOME -->
@@ -333,6 +369,12 @@
           <button id="btn-mistakes-only" class="btn small" hidden>Only the ones to improve</button>
         </div>
         <div id="mistake-drill" class="drill" hidden></div>
+        <div id="replay-box" class="card replay-box" hidden>
+          <div class="card-head"><h3><span class="title-chip gm">GM</span> Papi replays your game</h3><span class="muted small" id="replay-move"></span></div>
+          <p id="replay-text" class="small" aria-live="polite"></p>
+          <div id="replay-papi"></div>
+          <div class="row"><button class="btn small" id="replay-pause">Pause</button><button class="btn small" id="replay-skip">Next moment</button><button class="btn small" id="replay-quiet">Voice off</button><button class="btn small" id="replay-stop">Stop</button></div>
+        </div>
         <div id="trial-card" class="drill" hidden></div>
       </div>
       <button id="btn-review" class="btn primary wide" hidden>Review this game</button>
@@ -443,6 +485,52 @@
         </div>
       </div>
       <div class="card">
+        <div class="card-head"><h3><span class="title-chip gm">GM</span> Papi's tactics videos</h3><span class="muted small">About a minute each</span></div>
+        <div class="row" id="pz-videos">
+          <button class="btn small" data-video="fork" data-theme="fork">Fork</button>
+          <button class="btn small" data-video="pin" data-theme="pin">Pin</button>
+          <button class="btn small" data-video="skewer" data-theme="skewer">Skewer</button>
+          <button class="btn small" data-video="discovered" data-theme="discoveredAttack">Discovered attack</button>
+          <button class="btn small" data-video="back-rank" data-theme="backRankMate">Back-rank mate</button>
+        </div>
+        <p class="muted small">Puzzle rush: quick-fire puzzles with a countdown</p>
+        <div class="row" id="pz-rush">
+          <button class="btn small" data-clip="rush-mate-in-one" data-theme="mateIn1">Mate in one</button>
+          <button class="btn small" data-clip="rush-win-material" data-theme="">Win material</button>
+          <button class="btn small" data-clip="rush-mate-in-two" data-theme="mateIn2">Mate in two</button>
+          <button class="btn small" data-clip="rush-mate-in-three" data-theme="mateIn3">Mate in three</button>
+        </div>
+        <p class="muted small">Puzzles by theme: five real puzzles each, with Papi</p>
+        <div class="row">
+          <button class="btn small" data-clip="theme-pin" data-theme="pin">Pins</button>
+          <button class="btn small" data-clip="theme-skewer" data-theme="skewer">Skewers</button>
+          <button class="btn small" data-clip="theme-fork" data-theme="fork">Forks</button>
+          <button class="btn small" data-clip="theme-discovered" data-theme="discoveredAttack">Discovered attacks</button>
+          <button class="btn small" data-clip="theme-deflection" data-theme="deflection">Deflection</button>
+          <button class="btn small" data-clip="theme-attraction" data-theme="attraction">Attraction</button>
+          <button class="btn small" data-clip="theme-intermezzo" data-theme="intermezzo">In-between moves</button>
+          <button class="btn small" data-clip="theme-promotion" data-theme="promotion">Promotion</button>
+          <button class="btn small" data-clip="theme-quiet" data-theme="quietMove">Quiet moves</button>
+          <button class="btn small" data-clip="theme-zugzwang" data-theme="zugzwang">Zugzwang</button>
+        </div>
+        <p class="muted small">Mating patterns</p>
+        <div class="row">
+          <button class="btn small" data-clip="mate-smothered" data-theme="smotheredMate">Smothered</button>
+          <button class="btn small" data-clip="mate-back-rank" data-theme="backRankMate">Back rank</button>
+          <button class="btn small" data-clip="mate-anastasia" data-theme="anastasiaMate">Anastasia's</button>
+          <button class="btn small" data-clip="mate-arabian" data-theme="arabianMate">Arabian</button>
+          <button class="btn small" data-clip="mate-boden" data-theme="bodenMate">Boden's</button>
+          <button class="btn small" data-clip="mate-opera" data-theme="operaMate">Opera</button>
+          <button class="btn small" data-clip="mate-epaulette" data-theme="epauletteMate">Epaulette</button>
+          <button class="btn small" data-clip="mate-pillsbury" data-theme="pillsburysMate">Pillsbury's</button>
+        </div>
+        <p class="muted small">Defence: find the move that saves you</p>
+        <div class="row">
+          <button class="btn small" data-clip="rush-defence" data-theme="defensiveMove">Defence</button>
+          <button class="btn small" data-clip="rush-defence-hard" data-theme="defensiveMove">Defence: harder</button>
+        </div>
+      </div>
+      <div class="card">
         <div class="card-head"><h3>Puzzles you've done</h3><span class="muted small">Tap one to try it again (doesn't change your rating)</span></div>
         <div id="pz-history" class="history"></div>
         <div id="pz-list" class="pz-list"></div>
@@ -533,6 +621,7 @@
         <div class="row">
           <button id="eg-hint" class="btn">Hint</button>
           <button id="eg-takeback" class="btn">Take back</button>
+          <button id="eg-watch" class="btn" hidden><span class="title-chip gm">GM</span> Watch Papi</button>
           <button id="eg-restart" class="btn">Restart</button>
           <button id="eg-analyse" class="btn small">Analyse</button>
         </div>
@@ -881,6 +970,6 @@
       document.body.appendChild(d);
     }, true);
   </script>
-  <script type="module" src="js/app.js?v=2b8e97bd"></script>
+  <script type="module" src="js/app.js?v=d5a2b5f7"></script>
 </body>
 </html>

@@ -30,6 +30,7 @@ export function gameRow(g, { remove = false } = {}) {
     <span class="g-main"><b>${escapeHtml(g.white)}</b> vs <b>${escapeHtml(g.black)}</b>
       <span class="muted small">${bits.map(escapeHtml).join(" · ")}</span></span>
     ${g.you ? `<button class="btn small${g.guided ? "" : " primary"}" data-act="guided" title="Your worst moves first: find the better move">Review</button>` : ""}
+    ${g.you && (g.bot === "rival" || g.bot === "coach" || g.site) ? `<button class="btn small" data-act="replay" title="GM Papi replays the game and talks you through the key moments">Papi replay</button>` : ""}
     <button class="btn small" data-act="open">Open</button>
     ${remove ? `<button class="btn small" data-act="delete" title="Delete" aria-label="Delete">✕</button>` : ""}
   </div>`;
@@ -153,6 +154,7 @@ export function createHome(ctx, analysis) {
     const id = e.target.closest(".game-row")?.dataset.id;
     if (id && e.target.closest("[data-act=open]")) ctx.switchMode("analysis", { gameId: id });
     if (id && e.target.closest("[data-act=guided]")) ctx.switchMode("analysis", { gameId: id, guided: true });
+    if (id && e.target.closest("[data-act=replay]")) ctx.switchMode("analysis", { gameId: id, replay: true });
   });
 
   return {

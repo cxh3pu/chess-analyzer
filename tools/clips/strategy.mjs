@@ -1,0 +1,92 @@
+// GM Papi's middlegame strategy lessons: one idea each, shown in a model
+// position. Every line is Stockfish's own top choice (or within 0.05 of it),
+// so the plan taught is the plan the engine plays. Same format as tactics.mjs.
+
+export const STRATEGY = [
+  {
+    id: "outpost",
+    name: "Outposts",
+    side: "w",
+    intro: "An outpost is a square in the enemy half that no enemy pawn can ever attack. A piece placed there can't be chased away, so it stays strong for the whole game.",
+    fen: "r2q1rk1/pp2bppp/3p1n2/4p3/4P3/2N5/PPP1BPPP/R2Q1RK1 w - - 0 12",
+    setup: "Look at d5. Black has no c-pawn, and the e-pawn has already gone past. No black pawn can ever attack d5. That's an outpost for White.",
+    arrows: [["c3", "d5"], ["e2", "c4"]],
+    moves: [
+      ["Bc4", "Bishop c4, heading for the outpost.", [["c4", "d5"]]],
+      ["Rc8", "Black puts a rook on the open c-file."],
+      ["Qe2", "The queen protects the bishop and connects your rooks."],
+      ["Qc7", "Black lines up on the c-file against your bishop."],
+      ["Bd5", "Bishop d5. It sits on the outpost, out of reach of every pawn, hitting b7 and f7.", [["d5", "b7"], ["d5", "f7"]]],
+    ],
+    tips: [
+      "Look for holes: squares the enemy pawns can no longer cover. They're often in front of a backward or missing pawn.",
+      "Knights love outposts most, because they're short-range pieces that need a safe base close to the action.",
+      "Think twice before pushing your own pawns: every pawn move leaves squares behind it that it can never guard again.",
+    ],
+  },
+  {
+    id: "seventh",
+    name: "Rooks on open files",
+    side: "w",
+    intro: "Rooks need open files: files with no pawns on them. Once a rook owns an open file, it can go down it to the seventh rank, where the enemy pawns are still at home.",
+    fen: "r4rk1/1p3ppp/p3p3/8/8/4P3/PP3PPP/3R1RK1 w - - 0 20",
+    setup: "The d-file is open, and your rook is already on it. Black hasn't challenged it. So go all the way.",
+    arrows: [["d1", "d7"]],
+    moves: [
+      ["Rd7", "Rook d7, on the seventh rank. It attacks b7 and f7 from the side, where the pawns can't protect each other.", [["d7", "b7"], ["d7", "f7"]]],
+      ["Rac8", "Black brings a rook to the c-file to fight back."],
+      ["Rxb7", "Rook takes b7. A pawn won, and the rook is still on the seventh."],
+    ],
+    tips: [
+      "Put your rooks on open files, or on half-open ones where only an enemy pawn stands in the way.",
+      "A rook on the seventh rank attacks pawns from the side and traps the enemy king on the back rank.",
+      "Two rooks on the seventh are often enough to win on their own.",
+    ],
+  },
+  {
+    id: "isolated",
+    name: "The isolated pawn",
+    side: "b",
+    intro: "An isolated pawn has no friendly pawns on the files beside it, so no pawn can ever defend it. It gives its owner space and open lines, but in the long run it's a target.",
+    fen: "r1bq1rk1/pp2bppp/2n1pn2/8/3P4/2NB1N2/PP3PPP/R1BQ1RK1 b - - 0 9",
+    setup: "You're Black. White's d4 pawn has no pawns on the c or e-files. Your plan: blockade the square in front of it, d5, so it can never move, then pile up on it.",
+    arrows: [["f6", "d5"]],
+    moves: [
+      ["b6", "b6, so your bishop can come to b7 and also watch d5."],
+      ["Re1", "White gets ready to push in the centre."],
+      ["Bb7", "Bishop b7, on the long diagonal, eyeing d5.", [["b7", "d5"]]],
+      ["a3", "A quiet move from White."],
+      ["Rc8", "Your rook takes the open c-file."],
+      ["h3", "White waits."],
+      ["Re8", "The other rook comes to the centre."],
+      ["Be3", "White develops the last piece."],
+      ["Nd5", "Knight d5: the perfect blockade. It stops the pawn dead, and no white pawn can ever chase it away.", [["d5", "d4"]]],
+    ],
+    tips: [
+      "Against an isolated pawn: blockade the square in front of it, ideally with a knight.",
+      "Trade pieces. The fewer pieces left, the weaker the isolated pawn becomes.",
+      "If you have the isolated pawn, play actively and attack before the endgame arrives.",
+    ],
+  },
+  {
+    id: "bad-bishop",
+    name: "Good knight, bad bishop",
+    side: "w",
+    intro: "A bishop is bad when its own pawns stand on its colour of square. They block its path, and it ends up defending pawns instead of attacking.",
+    fen: "2b3k1/5ppp/4p3/3pP3/3P4/5N2/5PPP/6K1 w - - 0 30",
+    setup: "Black's bishop moves on light squares, and Black's pawns on d5, e6, f7 and h7 stand on light squares too. It's shut in. Your knight has no such problem.",
+    arrows: [["c8", "e6"]],
+    moves: [
+      ["Nd2", "Knight d2, on its way to b3 and c5."],
+      ["f6", "Black tries to free the position."],
+      ["f4", "f4 supports e5, so the bishop stays locked in."],
+      ["Kf7", "Black brings the king up."],
+      ["Nb3", "Knight b3, aiming at c5: an outpost where the bishop can't challenge it, and from there it hits e6.", [["b3", "c5"], ["c5", "e6"]]],
+    ],
+    tips: [
+      "Put your pawns on the opposite colour to your bishop, so it can move freely.",
+      "Against a bad bishop, fix the enemy pawns on its colour and use your knight's outposts.",
+      "Trade your bad bishop if you can, and keep your good one.",
+    ],
+  },
+];

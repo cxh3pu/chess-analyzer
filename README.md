@@ -213,6 +213,8 @@ pop-ups. Plus computer strength, think time, clock, engine depth, and all the lo
 | `js/voice.js` | Voice and typed moves, reading moves aloud |
 | `js/judge.js`, `js/coach.js` | Move grades and explanations; Coach game and Best-move challenge |
 | `js/papi.js` | GM Papi, the coach: plays engine lines forward and explains in plain words why one move beats another; your title ladder (Novice → Grandmaster) from your estimated strength |
+| `videos/`, `tools/clips/` | GM Papi's 83 video lessons (every course line and trap, tactics, puzzle rushes, themes, mating patterns, defence, strategy, attacks, endgames, checkmates) and the scripts that make them: `node tools/clips/prep.mjs`, then `python tools/clips/make_clips.py [ids]` with Kokoro, Pillow and ffmpeg installed. Positions checked with Stockfish; puzzle clips use the Lichess puzzles in `data/`. Runs offline; no keys |
+| `js/video.js`, `js/narrate.js` | The video dialog, and Papi's live replay voice (the device's own speech) for your Rival, imported and coach games |
 | `js/report.js` | Game report and strength report: accuracy, phases, mistake types, rating estimate |
 | `js/library.js`, `js/store.js` | Saving games and progress in the browser |
 | `js/cloud.js` | Optional account: emailed sign-in link, sync of games and progress across devices (Supabase, EU) |

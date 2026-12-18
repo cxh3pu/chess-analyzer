@@ -264,7 +264,7 @@ export function gameTakeaways(s, name = null) {
  * plus puzzle themes. games: saved games with .summary; puzzleHistory: progress.puzzle.history
  */
 export function strengthReport(games, puzzleHistory, puzzleRating) {
-  const reviewed = games.filter((g) => g.you && g.summary).slice(0, 50); // newest 50
+  const reviewed = games.filter((g) => g.you && g.summary && g.bot !== "coach").slice(0, 50); // newest 50 (coach games had help, so they don't count)
   const n = reviewed.length;
   const sum = (f) => reviewed.reduce((a, g) => a + (f(g) ?? 0), 0);
   const report = { games: n, good: [], bad: [], tips: [] };

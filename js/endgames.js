@@ -1,6 +1,7 @@
 // Endgame practice: classic positions you must win (or hold) against
 // full-strength Stockfish. Positions were checked with the engine.
 
+import { openVideo } from "./video.js";
 import { Chess } from "../vendor/chess.js";
 import { getProgress, updateProgress } from "./library.js";
 import { play, playMove } from "./sound.js";
@@ -34,7 +35,8 @@ export const ENDGAMES = [
     tip: "Only the corner matching your bishop's colour works. Drive the king there (the 'W' manoeuvre)." },
 ];
 
-const HOLD_MOVES = 30; // moves you must survive in a "draw" endgame
+const HOLD_MOVES = 30;
+const VIDEOS = new Set(["kq", "kr", "kbb", "kpkey", "lucena", "philidor"]); // GM Papi's video lessons (videos/endgame-<id>.mp4) // moves you must survive in a "draw" endgame
 
 export function createEndgames(ctx) {
   const { board, engine } = ctx;
@@ -63,6 +65,7 @@ export function createEndgames(ctx) {
     token++;
     engine.stop();
     eg = e;
+    $("#eg-watch").hidden = !VIDEOS.has(e.id);
     chess = new Chess(e.fen);
     over = false;
     thinking = false;
@@ -184,6 +187,7 @@ export function createEndgames(ctx) {
     if (id) start(ENDGAMES.find((x) => x.id === id));
   });
   $("#eg-restart").onclick = () => eg && start(eg);
+  $("#eg-watch").onclick = () => eg && VIDEOS.has(eg.id) && openVideo(`endgame-${eg.id}`, eg.title, { label: "Play it now", practise: () => start(eg) });
   $("#eg-hint").onclick = hint;
   $("#eg-takeback").onclick = takeBack;
   $("#eg-analyse").onclick = () => eg && ctx.switchMode("analysis", { fen: chess.fen(), orientation: eg.side });

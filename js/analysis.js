@@ -1,7 +1,8 @@
 // "Play & analyse": play the computer or move freely, try other moves,
 // review a game, practise your mistakes.
 
-import { papiCard, explainLine, compare, lineAfter, titleChip, myTitle } from "./papi.js";
+import { papiCard, explainLine, compare, lineAfter, titleChip, myTitle, papiWhy } from "./papi.js";
+import { narrate, hush, cardWords } from "./narrate.js";
 import { Chess, validateFen } from "../vendor/chess.js";
 import { GameTree } from "./tree.js";
 import { saveGame, getGame, updateProgress } from "./library.js";
@@ -753,6 +754,126 @@ export function createAnalysis(ctx) {
   }
 
   /** GM Papi on why `best` beats the game move `mine` here, from the review's own lines. */
+  // ---------------------------------------------------------------- Papi's live replay of a game
+
+  let replay = null; // { paused, skip, quiet }
+  const STOP = Symbol("stop");
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const BAD_WORD = { blunder: "a blunder", mistake: "a mistake", miss: "a missed chance" };
+
+  function endReplay() {
+    replay = null;
+    hush();
+    $("#replay-box").hidden = true;
+    $("#replay-papi").innerHTML = "";
+    refresh();
+  }
+
+  async function startReplay() {
+    const line = tree.mainline();
+    if (line.length < 3 || !reviewed) return;
+    hush();
+    const me = (replay = { paused: false, skip: false, quiet: replay?.quiet ?? false });
+    const you = reportColor ?? "w";
+    const them = you === "w" ? "b" : "w";
+    const box = $("#replay-box");
+    box.hidden = false;
+    $("#replay-pause").textContent = "Pause";
+    $("#replay-quiet").textContent = me.quiet ? "Voice on" : "Voice off";
+    const alive = () => {
+      if (replay !== me || !active) throw STOP;
+    };
+    const hold = async () => {
+      while (me.paused) {
+        await sleep(200);
+        alive();
+      }
+    };
+    const say = async (html, words = null) => {
+      alive();
+      $("#replay-text").innerHTML = html;
+      await hold();
+      await narrate(words ?? html.replace(/<[^>]+>/g, ""), { quiet: me.quiet });
+      alive();
+      await hold();
+    };
+    const numOf = (n) => `${Math.ceil(line.indexOf(n) / 2)}${n.move.color === "w" ? "." : "…"}`;
+    const sanOf = (fen, uci) => {
+      try {
+        return new Chess(fen).move(uciToMove(uci)).san;
+      } catch {
+        return uci;
+      }
+    };
+    try {
+      goTo(line[0]);
+      const opening = lastOpening(line[line.length - 1])?.name;
+      const g = gameId ? getGame(gameId) : null;
+      const rival = g?.bot === "rival";
+      const opp = rival ? "your Rival" : g?.bot === "coach" ? `the computer (level ${g.level})` : escapeHtml((you === "w" ? tree.headers.Black : tree.headers.White) || "your opponent");
+      const Opp = rival ? "Your Rival" : g?.bot === "coach" ? "The computer" : opp;
+      await say(`Your game against ${opp}, with ${colorName(you)}.${opening ? ` The opening: ${escapeHtml(opening)}.` : ""} Let's look at the moments that mattered.`);
+      for (let i = 1; i < line.length; i++) {
+        const node = line[i];
+        goTo(node, true);
+        $("#replay-move").textContent = `${numOf(node)}${node.move.san}`;
+        await sleep(me.skip ? 120 : 1000);
+        alive();
+        await hold();
+        const best = node.parent.best;
+        if (node.move.color === you && BAD_WORD[node.tag] && best) {
+          me.skip = false;
+          const bestSan = sanOf(node.parent.fen, best);
+          goTo(node.parent);
+          board.setArrows([{ from: best.slice(0, 2), to: best.slice(2, 4) }]);
+          await say(`<b>${numOf(node)}${escapeHtml(node.move.san)}</b> was ${BAD_WORD[node.tag]}. Better was <b>${escapeHtml(bestSan)}</b>, the arrow.`);
+          $("#replay-papi").innerHTML = papiCard(`<span class="papi-wait">Looking at both moves…</span>`);
+          const mine = moveToUci(node.move);
+          const html = await papiWhy(engine, node.parent.fen, best, mine).catch(() => "");
+          alive();
+          $("#replay-papi").innerHTML = html;
+          if (html) await say($("#replay-text").innerHTML, cardWords(html));
+          await sleep(600);
+          goTo(node, true);
+        } else if (node.move.color === them && node.tag === "blunder") {
+          me.skip = false;
+          const reply = node.best;
+          if (reply) board.setArrows([{ from: reply.slice(0, 2), to: reply.slice(2, 4) }]);
+          const punished = line[i + 1] && moveToUci(line[i + 1].move) === reply;
+          await say(`${Opp} blundered with <b>${numOf(node)}${escapeHtml(node.move.san)}</b>.${reply ? ` The punishment was <b>${escapeHtml(sanOf(node.fen, reply))}</b>${punished ? ", and you found it!" : "."}` : ""}`);
+        }
+      }
+      const r = pgnResult();
+      const won = r === (you === "w" ? "1-0" : "0-1");
+      const acc = accuracy(you);
+      $("#replay-papi").innerHTML = "";
+      await say(`${r === "1/2-1/2" ? "A draw." : r === "*" ? "The game wasn't finished." : won ? "You won!" : `${Opp} won this one.`}${acc != null ? ` Your accuracy: ${acc}%.` : ""} Your mistakes from this game are waiting in Learn → Mistakes.`);
+      await sleep(1500);
+      if (replay === me) endReplay();
+    } catch (e) {
+      if (e !== STOP) throw e;
+    }
+  }
+
+  $("#replay-pause").onclick = () => {
+    if (!replay) return;
+    replay.paused = !replay.paused;
+    if (replay.paused) hush();
+    $("#replay-pause").textContent = replay.paused ? "Resume" : "Pause";
+  };
+  $("#replay-skip").onclick = () => {
+    if (!replay) return;
+    replay.skip = true;
+    hush();
+  };
+  $("#replay-quiet").onclick = () => {
+    if (!replay) return;
+    replay.quiet = !replay.quiet;
+    if (replay.quiet) hush();
+    $("#replay-quiet").textContent = replay.quiet ? "Voice on" : "Voice off";
+  };
+  $("#replay-stop").onclick = () => replay && endReplay();
+
   function papiAbout(fen, best, mine, node, fallback = null) {
     const bestLine = node.parent.eval?.pv?.[0] === best ? node.parent.eval : fallback?.pv?.[0] === best ? fallback : null;
     const mineLine = mine && node.eval?.pv ? lineAfter(mine, node.eval) : null;
@@ -1627,12 +1748,14 @@ export function createAnalysis(ctx) {
             reviewed = true;
             refresh();
             if (args.guided) setTimeout(() => active && startDrill(), 200);
+            if (args.replay) setTimeout(() => active && startReplay(), 200);
           } else if (g.you && args.review !== false) {
             // not reviewed yet, or reviewed before verdicts were kept
             setTimeout(async () => {
               if (!active || reviewing || reviewed) return;
               await runReview();
               if (args.guided && reviewed && active) startDrill();
+              if (args.replay && reviewed && active) startReplay();
             }, 300);
           }
         }
@@ -1671,6 +1794,11 @@ export function createAnalysis(ctx) {
       if (premove && !board.selected && new Chess(current.fen).get(sq)?.color !== playerColor) setPremove(null);
     },
     exit() {
+      if (replay) {
+        replay = null;
+        hush();
+        $("#replay-box").hidden = true;
+      }
       active = false;
       ctx.pauseGameBlind(true);
       setPremove(null);

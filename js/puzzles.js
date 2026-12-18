@@ -1,6 +1,7 @@
 // Puzzles: ~3,700 real positions from the Lichess puzzle database
 // (public domain). Your puzzle rating goes up and down as you solve them.
 
+import { openVideo } from "./video.js";
 import { papiWhy, papiFill, papiClear } from "./papi.js";
 import { Chess } from "../vendor/chess.js";
 import { getProgress, updateProgress } from "./library.js";
@@ -349,6 +350,25 @@ export function createPuzzles(ctx) {
   $("#pz-solution").onclick = showSolution;
   $("#pz-retry").onclick = () => puzzle && start(puzzle);
   $("#pz-theme").onchange = next;
+
+  // GM Papi's tactics videos: watch one, then practise that theme
+  $("#pz-videos").closest(".card").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-video], [data-clip]");
+    if (!b) return;
+    const theme = b.dataset.theme;
+    const rush = !!b.dataset.clip;
+    const name = b.textContent.trim();
+    openVideo(b.dataset.clip ?? `tactic-${b.dataset.video}`, b.dataset.clip?.startsWith("mate-") ? `${name} mate`.replace("mate mate", "mate") : rush && !name.startsWith("Defence") && !b.dataset.clip.startsWith("theme-") ? `Puzzle rush: ${name.toLowerCase()}` : name, {
+      label: "Practise these puzzles",
+      practise: async () => {
+        await load();
+        const sel = $("#pz-theme");
+        if (![...sel.options].some((o) => o.value === theme)) sel.add(new Option(nice(theme), theme));
+        sel.value = theme;
+        next();
+      },
+    });
+  });
   $("#pz-difficulty").onchange = next;
   $("#pz-analyse").onclick = () => {
     if (!puzzle) return;

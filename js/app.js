@@ -2,6 +2,7 @@
 // pages (Home, Play, Analyse, Learn, Puzzles, Stats, Settings).
 
 import { setPapiEngine } from "./papi.js";
+import { openVideo } from "./video.js";
 import { THEMES, BOARDS, PALETTES, FONTS, PIECE_SETS, PIECE_COLORS, DEFAULTS, ENGINES, TURN_URL } from "../config.js";
 import { setGrading, GRADING } from "./judge.js";
 import { setRelaySource, testRelay } from "./net.js";
@@ -291,6 +292,17 @@ setPapiEngine(ctx.engine, () => modes.analysis.reanalyse());
 modes.editor = createEditor(ctx);
 modes.puzzles = createPuzzles(ctx);
 modes.openings = createOpenings(ctx);
+
+// Papi's middlegame videos on Learn: watch, then try the position on the analysis board
+$("#learn-strategy").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-clip]");
+  if (!b) return;
+  const { fen, pgn, side, play } = b.dataset;
+  openVideo(b.dataset.clip, b.textContent.trim(), {
+    label: play ? "Play it against the computer" : "Try it on the board",
+    practise: () => ctx.switchMode("analysis", play ? { fen, play: true, color: side } : pgn ? { pgn, orientation: side } : { fen, orientation: side }),
+  });
+});
 modes.endgames = createEndgames(ctx);
 modes.coords = createCoords(ctx);
 modes.coach = createCoach(ctx);

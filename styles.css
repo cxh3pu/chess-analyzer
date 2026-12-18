@@ -857,3 +857,12 @@ dialog.ask[open] { animation: ask-in .14s ease-out; }
 .papi-pick .chip:hover { background: var(--hover); }
 .papi-pick .chip.star { border-color: #c9a24a; }
 .papi-answers .papi { margin: 8px 0 0; background: var(--panel); }
+.lesson-video video { width: 100%; aspect-ratio: 16 / 9; display: block; border-radius: var(--r); background: #181a1f; }
+.lesson-video h3 { display: flex; align-items: center; gap: 6px; }
+.video-dlg { width: min(860px, 94vw); }
+.video-dlg video { width: 100%; aspect-ratio: 16 / 9; display: block; border-radius: var(--r); background: #181a1f; margin: 10px 0; }
+.video-dlg h2 { display: flex; align-items: center; gap: 6px; margin: 0; }
+#learn-strategy { margin-top: 12px; }
+#learn-strategy h3, #pz-videos-head h3 { display: flex; align-items: center; gap: 6px; }
+.replay-box { margin-top: 12px; }
+.replay-box h3 { display: flex; align-items: center; gap: 6px; }

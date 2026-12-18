@@ -11,7 +11,7 @@
 
 import { papiCard, compare, lineAfter } from "./papi.js";
 import { Chess } from "../vendor/chess.js";
-import { getProgress, updateProgress } from "./library.js";
+import { getProgress, updateProgress, saveGame } from "./library.js";
 import { addMistakes } from "./bank.js";
 import { gradeMove, explainMove, GRADES, BAD, playLine, lineText, forYou, gradeMark, gradeIcon, missOr } from "./judge.js";
 import { play, playMove } from "./sound.js";
@@ -45,6 +45,8 @@ export function createCoach(ctx) {
   let found = 0;
   let strict = false;
   let pauseOn = "mistake";
+  let savedAs = null; // the coach game's id in My games, so Papi can replay it later
+  let saved = false;
 
   // ---------------------------------------------------------------- engine helpers
 
@@ -144,7 +146,23 @@ export function createCoach(ctx) {
     $("#co-total").textContent = ch.total;
   }
 
+  /** Keeps a coach game in My games (finished, or left with 10+ moves) so Papi can replay it. */
+  function keepGame(result = "*") {
+    if (sub !== "coach" || saved || hist.length < (result === "*" ? 20 : 4)) return;
+    const c = new Chess(startFen);
+    for (const h of hist) c.move(uciToMove(h.uci));
+    const date = new Date().toISOString().slice(0, 10).replaceAll("-", ".");
+    const white = you === "w" ? "You" : `Stockfish level ${level}`;
+    const black = you === "b" ? "You" : `Stockfish level ${level}`;
+    c.header("Event", "Coach game", "Date", date, "White", white, "Black", black, "Result", result);
+    savedAs = saveGame({ id: savedAs ?? undefined, date, white, black, result, you, bot: "coach", level, moves: Math.ceil(hist.length / 2), opening: "", pgn: c.pgn() });
+    saved = result !== "*";
+  }
+
   async function begin() {
+    if (phase !== "setup" && phase !== "over") keepGame();
+    savedAs = null;
+    saved = false;
     const pick = $("#co-color").value;
     you = pick === "random" ? (Math.random() < 0.5 ? "w" : "b") : pick;
     level = Number($("#co-level").value);
@@ -314,6 +332,8 @@ export function createCoach(ctx) {
 
   function finish(text) {
     phase = "over";
+    const c = new Chess(fen);
+    keepGame(c.isCheckmate() ? (c.turn() === "w" ? "0-1" : "1-0") : "1/2-1/2");
     play("end");
     render();
     status(text);

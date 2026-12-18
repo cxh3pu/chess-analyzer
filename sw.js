@@ -103,7 +103,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   const path = url.pathname.slice(new URL(self.registration.scope).pathname.length);
   if (req.mode === "navigate" || path === "" || path === "index.html") return event.respondWith(pageFirstFromNetwork(req));
-  if (path === "sw.js") return;
+  if (path === "sw.js" || path.startsWith("videos/")) return; // videos stream from the network, never kept
   if (url.searchParams.has("v") || /^(vendor|icons)\//.test(path) || path === "favicon.svg") return event.respondWith(copyFirst(req));
   event.respondWith(copyThenRefresh(req));
 });
