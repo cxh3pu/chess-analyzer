@@ -7,7 +7,7 @@
 // says why one move beats another.
 
 import { Chess } from "../vendor/chess.js";
-import { VALUE } from "./judge.js";
+import { VALUE, materialBalance } from "./judge.js";
 import { evalScore, formatEval, colorName, escapeHtml } from "./util.js";
 import { botFace } from "./faces.js";
 import { getProgress, listGames } from "./library.js";
@@ -34,7 +34,7 @@ export function papiCard(html, { title = "" } = {}) {
 // ---------------------------------------------------------------- reading a line
 
 /** Plays `ucis` from `fen`, recording what each move does. */
-function walk(fen, ucis, max = 12) {
+function walk(fen, ucis, max = 16) {
   const c = new Chess(fen);
   const steps = [];
   for (const u of ucis.slice(0, max)) {
@@ -454,6 +454,167 @@ function endFen(steps, n) {
   return k ? steps[k - 1].after : null;
 }
 
+// ---------------------------------------------------------------- the plan behind a line
+//
+// Stockfish's line is a plan written as moves. Papi follows one side's moves
+// through it and names what they add up to: where the pieces are heading,
+// pawn breaks, an attack on the king, pressure on a weak point, rooks on
+// files, and endgame plans (king up, passed pawn on). Each item is checked
+// on the board, never guessed from the move names.
+
+const dist = (a, b) => Math.max(Math.abs(FILES.indexOf(a[0]) - FILES.indexOf(b[0])), Math.abs(Number(a[1]) - Number(b[1])));
+const rel = (sq, col) => (col === "w" ? Number(sq[1]) : 9 - Number(sq[1])); // rank from that side
+
+/** Where each of `col`'s pieces went over the line: [{ piece, path: [sq…] }] for pieces that moved. */
+function routes(steps, col) {
+  const at = new Map(); // current square -> route
+  const out = [];
+  for (const s of steps) {
+    const m = s.m;
+    if (m.color !== col) {
+      at.delete(m.to); // one of ours captured
+      continue;
+    }
+    if (m.san.startsWith("O-O")) continue;
+    let r = at.get(m.from);
+    if (!r) {
+      r = { piece: m.piece, from: m.piece, path: [m.from] };
+      out.push(r);
+    }
+    at.delete(m.from);
+    r.path.push(m.to);
+    r.piece = m.promotion ?? m.piece;
+    at.set(m.to, r);
+  }
+  // still on the board at the end, started as that piece (not a promoted pawn), and went somewhere new
+  return out.filter((r) => [...at.values()].includes(r) && r.from === r.piece && new Set(r.path).size === r.path.length);
+}
+
+function planOf(steps, col, max = 3) {
+  if (steps.length < 3) return [];
+  const foe = other(col);
+  const start = new Chess(steps[0].before);
+  const endFenStr = steps.at(-1).after;
+  const end = new Chess(endFenStr);
+  const pcs = (c, who) => c.board().flat().filter((p) => p && p.color === who);
+  const kingOf = (c, who) => pcs(c, who).find((p) => p.type === "k")?.square;
+  const items = [];
+  const add = (w, t) => items.push({ w, t });
+  const mine = steps.filter((s) => s.m.color === col);
+  if (mine.length < 2) return [];
+  const heavy = (c) => c.board().flat().filter((p) => p && !["p", "k"].includes(p.type)).length;
+  const endgame = heavy(start) <= 6;
+
+  // where the pieces are heading
+  for (const r of routes(steps, col)) {
+    const to = r.path.at(-1);
+    if (r.piece === "p" || r.piece === "k") continue;
+    const purpose = [];
+    if (r.piece === "n" && rel(to, col) >= 4 && rel(to, col) <= 6) {
+      const chased = pcs(end, foe).some((p) => p.type === "p" && Math.abs(FILES.indexOf(p.square[0]) - FILES.indexOf(to[0])) === 1 && (rel(p.square, col) > rel(to, col)));
+      const backed = end.attackers(to, col).length > 0;
+      if (!chased && backed) purpose.push(`an outpost on ${to}, where no pawn can chase it away`);
+    }
+    const fk = kingOf(end, foe);
+    if (fk && dist(to, fk) <= 2 && !purpose.length) purpose.push(`close to their king`);
+    if ((r.piece === "r" || r.piece === "q") && rel(to, col) === 7) purpose.push(`onto the seventh rank, behind their pawns`);
+    if (r.path.length >= 3 || purpose.length)
+      add(purpose.length ? 3 : 1, `${r.path.length >= 3 ? `reroute the ${NAME[r.piece]} ${r.path.join("–")}` : `put the ${NAME[r.piece]} on ${to}`}${purpose.length ? `, ${purpose[0].replace(/^an outpost on \w\d, /, "an outpost ")}` : ""}`);
+  }
+
+  // pawn breaks: a pawn push that hits one of their pawns (named together: "the pawn breaks c5 and f6")
+  const breaks = [];
+  mine.forEach((s, i) => {
+    if (s.m.piece !== "p" || s.m.captured) return;
+    const c = new Chess(s.after);
+    const f = FILES.indexOf(s.m.to[0]);
+    const ahead = col === "w" ? 1 : -1;
+    const hits = [-1, 1].some((d) => {
+      const sq = (FILES[f + d] ?? "") + (Number(s.m.to[1]) + ahead);
+      const p = sq.length === 2 ? c.get(sq) : null;
+      return p && p.type === "p" && p.color === foe;
+    });
+    if (hits) breaks.push({ san: s.m.san, i });
+  });
+  if (breaks.length)
+    add(breaks.some((x) => x.i >= 1) ? 4 : 3, `${breaks[0].i >= 1 ? "prepare and play" : "play"} the pawn break${breaks.length > 1 ? "s" : ""} ${joinAnd(breaks.map((x) => x.san))}, to open the position`);
+
+  // attack: pieces gather around their king
+  const fk0 = kingOf(start, foe);
+  const fk1 = kingOf(end, foe);
+  if (fk0 && fk1 && !endgame) {
+    const near = (c, k) => pcs(c, col).filter((p) => ["n", "b", "r", "q"].includes(p.type) && dist(p.square, k) <= 3).length;
+    const n0 = near(start, fk0);
+    const n1 = near(end, fk1);
+    if (n1 - n0 >= 2 && n1 >= 3) add(5, `bring ${n1 - n0 === 2 ? "two more pieces" : `${n1 - n0} more pieces`} over toward their king for an attack`);
+  }
+
+  // pressure: one of their pieces or pawns attacked more times than it's defended (or by 3+ pieces)
+  let target = null;
+  for (const p of pcs(end, foe)) {
+    if (p.type === "k") continue;
+    const att = end.attackers(p.square, col).length;
+    const def = end.attackers(p.square, foe).length;
+    const before = start.get(p.square)?.color === foe ? start.attackers(p.square, col).length : 0;
+    if (att >= 2 && att > before && (att > def || att >= 3) && (!target || VALUE[p.type] > VALUE[target.type])) target = { ...p, att };
+  }
+  if (target) add(4, `pile up on the ${NAME[target.type]} on ${target.square} (${target.att} pieces hitting it)`);
+
+  // rooks: doubled on a file, or on an open file
+  const rooks = pcs(end, col).filter((p) => p.type === "r");
+  const startRooks = pcs(start, col).filter((p) => p.type === "r").map((p) => p.square);
+  if (rooks.length === 2 && rooks[0].square[0] === rooks[1].square[0] && !(startRooks.length === 2 && startRooks[0][0] === startRooks[1][0]))
+    add(3, `double the rooks on the ${rooks[0].square[0]}-file`);
+  else {
+    const pawnsOn = (file) => pcs(end, "w").concat(pcs(end, "b")).some((p) => p.type === "p" && p.square[0] === file);
+    const r = rooks.find((p) => !pawnsOn(p.square[0]) && !startRooks.includes(p.square));
+    if (r) add(2, `put a rook on the open ${r.square[0]}-file`);
+  }
+
+  // endgame: king up, passed pawn on
+  if (endgame) {
+    const k0 = kingOf(start, col);
+    const k1 = kingOf(end, col);
+    const centre = (sq) => Math.max(Math.abs(FILES.indexOf(sq[0]) - 3.5), Math.abs(Number(sq[1]) - 4.5));
+    if (k0 && k1 && centre(k0) - centre(k1) >= 1.5) add(4, `bring your king into the game (${k0}–${k1}); in the endgame it's a fighting piece`);
+    const pushes = mine.filter((s) => s.m.piece === "p");
+    const files = [...new Set(pushes.map((s) => s.m.to[0]))];
+    for (const f of files) {
+      const n = pushes.filter((s) => s.m.to[0] === f).length;
+      const sq = pushes.filter((s) => s.m.to[0] === f).at(-1).m.to;
+      const blocked = pcs(end, foe).some((p) => p.type === "p" && Math.abs(FILES.indexOf(p.square[0]) - FILES.indexOf(f)) <= 1 && rel(p.square, col) > rel(sq, col));
+      if (n >= 2 && !blocked) {
+        add(5, `push the passed pawn on the ${f}-file (it reaches ${sq})`);
+        break;
+      }
+    }
+  }
+
+  // trade down when ahead
+  const ahead = materialBalance(steps[0].before, col) >= 2;
+  const trades = steps.filter((s) => s.m.color === col && s.m.captured && s.m.captured !== "p").length;
+  if (ahead && trades >= 2) add(3, `swap pieces off: when you're ahead, every trade makes your extra material count for more`);
+
+  // space: pawns to the fifth rank
+  const space = mine.filter((s) => s.m.piece === "p" && rel(s.m.to, col) === 5 && !s.m.captured);
+  if (space.length && !endgame) add(1, `gain space with ${space.map((s) => s.m.san).join(" and ")}`);
+
+  const seen = new Set();
+  return items
+    .sort((a, b) => b.w - a.w)
+    .filter((x) => !seen.has(x.t) && seen.add(x.t))
+    .slice(0, max)
+    .map((x) => x.t);
+}
+
+/** "The plan: …" for `col` in this line, or "". */
+function planText(steps, col, who = "your") {
+  const p = planOf(steps.slice(0, 16), col);
+  if (!p.length) return "";
+  const lead = who === "your" ? "<b>The plan:</b> " : `<b>${who}:</b> `;
+  return lead + p.map((t, i) => (i ? t : t.charAt(0).toUpperCase() + t.slice(1))).join("; ") + ".";
+}
+
 // ---------------------------------------------------------------- what Papi says
 
 /**
@@ -483,6 +644,8 @@ export function explainLine(fen, line) {
     const why = n ? positionalReasons(features(endFen(steps, n), me), features(fen, me)) : [];
     if (why.length) out.push(`After ${sansOf(steps, 0, n)}, ${joinAnd(why)}.`);
   }
+  const plan = line.mate != null && line.mate !== 0 ? "" : planText(steps, me);
+  if (plan) out.push(`<br><br>${plan}<br><br>`);
   out.push(`Stockfish: ${formatEval(line)}${me === "b" ? " (scores are from White's side)" : ""}, so ${standing(line, me)}.`);
   return out.join(" ");
 }
@@ -533,6 +696,8 @@ export function compare(fen, better, worse) {
     else if (!whyA.length) whyA.push(`Nothing is won straight away; it's about the position. Stockfish's line goes ${sansOf(sa, 0, Math.min(sa.length, 6))}.`);
   }
   out.push(`<br><br><b>What ${escapeHtml(sanA)} does:</b> ${whyA.join(" ")}`);
+  const planA = a.mate != null && a.mate !== 0 ? "" : planText(sa, me);
+  if (planA) out.push(`<br><br>${planA}`);
 
   // where the other one falls short
   const whyB = [];
@@ -555,7 +720,7 @@ export function compare(fen, better, worse) {
       whyB.push(`That's the difference: after ${b(sanA)}, that ${NAME[key.step.m.piece]} has to go to ${instead} instead of ${key.step.m.from}, and from there it can't reach ${key.step.m.to}.`);
   }
   if (bb.mate != null && bb.mate !== 0 && score(bb) < 0) whyB.push(`And it runs into checkmate: ${sansOf(sb, 0, Math.abs(bb.mate) * 2)}.`);
-  else if (costs) whyB.push(`After ${sansOf(sb, 0, matB.n)}, ${matB.text}.`);
+  else if (costs) whyB.push(`After ${sansOf(sb, 0, matB.n)}, ${matB.text}${matB.net >= 2 ? `, less than ${b(sanA)} gets you` : ""}.`);
   else if (!key) {
     // what it allows: their threat right after, or the position the line leads to
     const lets = threatOf(sb[0].after, other(me));
@@ -584,6 +749,10 @@ export function compare(fen, better, worse) {
     else whyB.push(`Nothing is lost straight away, but after ${sansOf(sb, 0, Math.min(sb.length, 6))} ${colorName(other(me))} has the easier game.`);
   }
   out.push(`<br><br><b>Why not ${escapeHtml(sanB)}:</b> ${whyB.join(" ")}`);
+  if (!costs && !(bb.mate != null && bb.mate !== 0)) {
+    const theirs = planText(sb, other(me), `${colorName(other(me))}'s plan after ${escapeHtml(sanB)}`);
+    if (theirs) out.push(`<br><br>${theirs}`);
+  }
   return out.join(" ");
 }
 
